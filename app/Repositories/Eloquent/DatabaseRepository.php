@@ -96,7 +96,7 @@ class DatabaseRepository extends EloquentRepository implements DatabaseRepositor
     {
         return $this->run(sprintf(
             'GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, REFERENCES, INDEX, LOCK TABLES, CREATE ROUTINE, ALTER ROUTINE, EXECUTE, CREATE TEMPORARY TABLES, CREATE VIEW, SHOW VIEW, EVENT, TRIGGER ON `%s`.* TO `%s`@`%s`',
-            $database,
+            addcslashes($database, '_%'),
             $username,
             $remote
         ));
