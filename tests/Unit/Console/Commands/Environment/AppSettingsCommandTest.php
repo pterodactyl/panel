@@ -19,6 +19,19 @@ test('settings ui option is written as passed', function (string $option, string
     $environment = runSetup(['--settings-ui' => $option]);
     expect($environment)->toContain("APP_ENVIRONMENT_ONLY={$expected}");
 })->with([['false', 'true'], ['true', 'false']]);
+test('url with an http or https scheme is written as passed', function (string $url): void {
+    $environment = runSetup(['--url' => $url]);
+    expect($environment)->toContain("APP_URL=\"{$url}\"");
+})->with(['https://panel.example.com', 'http://panel.example.com:8080']);
+test('url without an http or https scheme is rejected', function (string $url): void {
+    (function () use ($url): void {
+        $this->artisan('p:environment:setup', [
+            '--author' => 'admin@example.com',
+            '--url' => $url,
+            '--no-interaction' => true,
+        ])->assertFailed()->run();
+    })->call(pterodactylTestCase());
+})->with(['panel.example.com', 'ftp://panel.example.com', 'https://']);
 /**
  * Runs p:environment:setup against a temporary base path and returns the .env file it wrote.
  *
