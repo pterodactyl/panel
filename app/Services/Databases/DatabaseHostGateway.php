@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Services\Databases;
 
-use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,7 +38,7 @@ class DatabaseHostGateway
         $statement = sprintf(
             'CREATE USER %s IDENTIFIED BY %s',
             $this->account($username, $remote),
-            $this->connection()->escape($password),
+            DB::connection($this->getConnection())->escape($password),
         );
 
         if (! empty($maxConnections)) {
@@ -74,7 +73,7 @@ class DatabaseHostGateway
      */
     public function dropDatabase(string $database): bool
     {
-        return $this->connection()->getSchemaBuilder()->dropDatabaseIfExists($database);
+        return DB::connection($this->getConnection())->getSchemaBuilder()->dropDatabaseIfExists($database);
     }
 
     /**
@@ -100,7 +99,7 @@ class DatabaseHostGateway
      */
     private function grantsUseWildcards(): bool
     {
-        $variables = $this->connection()->select("SHOW GLOBAL VARIABLES LIKE 'partial\\_revokes'");
+        $variables = DB::connection($this->getConnection())->select("SHOW GLOBAL VARIABLES LIKE 'partial\\_revokes'");
 
         return data_get($variables, '0.Value') !== 'ON';
     }
@@ -122,13 +121,8 @@ class DatabaseHostGateway
         return '`'.str_replace('`', '``', $value).'`';
     }
 
-    private function connection(): Connection
-    {
-        return DB::connection($this->getConnection());
-    }
-
     private function run(string $statement): bool
     {
-        return $this->connection()->statement($statement);
+        return DB::connection($this->getConnection())->statement($statement);
     }
 }
