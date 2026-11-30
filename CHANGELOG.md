@@ -3,6 +3,10 @@ This file is a running track of new features and fixes to each version of the pa
 
 This project follows [Semantic Versioning](http://semver.org) guidelines.
 
+## v2.0.0-beta.4
+### Fixed
+* Statements run against database hosts quote names and passwords correctly.
+
 ## v2.0.0-beta.3
 ### Fixed
 * The Docker image builds on PHP 8.4.27 and runs PHP-FPM with `session.upload_progress.enabled=0` (CVE-2026-109618, CVE-2026-109619).
