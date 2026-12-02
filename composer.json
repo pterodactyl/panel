@@ -53,6 +53,7 @@
         "webmozart/assert": "^1.11.0"
     },
     "require-dev": {
+        "baer-software/larabeacon": "^3.6",
         "barryvdh/laravel-ide-helper": "^3.6",
         "fakerphp/faker": "^1.24",
         "friendsofphp/php-cs-fixer": "~3.64.0",
