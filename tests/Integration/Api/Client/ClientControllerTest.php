@@ -329,6 +329,22 @@ class ClientControllerTest extends ClientApiIntegrationTestCase
         $response->assertJsonPath('data.0.attributes.relationships.allocations.data.0.attributes.notes', null);
     }
 
+    /**
+     * Test that the upload size limit of the server's node is returned, so that the file manager
+     * can refuse a file that is too large before uploading it.
+     */
+    public function testNodeUploadSizeIsReturnedWithServer()
+    {
+        /** @var Server $server */
+        [$user, $server] = $this->generateTestAccount();
+        $server->node->update(['upload_size' => 256]);
+
+        $response = $this->actingAs($user)->getJson("/api/client/servers/$server->uuid");
+
+        $response->assertOk();
+        $response->assertJsonPath('attributes.upload_size', 256);
+    }
+
     public static function filterTypeDataProvider(): array
     {
         return [['admin'], ['admin-all']];
