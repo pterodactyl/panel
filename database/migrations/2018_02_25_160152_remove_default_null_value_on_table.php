@@ -16,7 +16,10 @@ class RemoveDefaultNullValueOnTable extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('external_id')->default(null)->change();
+            // The column is nullable (see 2018_02_04_145617_AllowTextInUserExternalId), and this
+            // migration exists only to strip a leftover default. Omitting ->nullable() here makes
+            // Laravel re-declare the column as NOT NULL, which breaks user creation everywhere.
+            $table->string('external_id')->nullable()->default(null)->change();
         });
 
         DB::transaction(function () {
