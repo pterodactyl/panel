@@ -18,6 +18,23 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Runs before anything is pushed, so a tag without its own changelog section stops here.
+      # The heading must match the tag exactly: v2.0.0 must not pick up the v2.0.0-beta.N sections.
+      # The notes go outside the checkout so the release archive doesn't pack them.
+      - name: write changelog
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          awk -v heading="## $VERSION" '
+            { sub(/[ \t\r]+$/, "") }
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/RELEASE_CHANGELOG"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/RELEASE_CHANGELOG"; then
+            echo "::error file=CHANGELOG.md::No '## $VERSION' section with content in CHANGELOG.md"
+            exit 1
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -40,16 +57,13 @@ jobs:
           git push
       - name: create release archive
         run: bash .github/scripts/archive.sh
-      - name: write changelog
-        run: |
-          sed -n "/^## ${{ github.ref_name }}/,/^## /{/^## /b;p}" CHANGELOG.md > ./RELEASE_CHANGELOG
       - uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           draft: true
           prerelease: ${{ contains(github.ref_name, 'rc') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') }}
-          body_path: ./RELEASE_CHANGELOG
+          body_path: ${{ runner.temp }}/RELEASE_CHANGELOG
           files: |
             panel.tar.gz
 
