@@ -127,6 +127,22 @@ jobs:
           pattern: digests-*
           merge-multiple: true
 
+      # Only the highest published stable release takes :latest, so an older line's patch release
+      # can't move :latest users back a major version. Tags alone don't count: a tag exists while
+      # its release is still a draft or after its release job failed. This release is added by
+      # name in case the API doesn't list it yet.
+      - name: Check for a newer release
+        id: newest
+        if: "github.event_name == 'release' && github.event.action == 'published'"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          newest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'; echo "$TAG"; } | sort -V | tail -n 1)
+          echo "newest stable release: $newest"
+          echo "latest=$([[ "$newest" == "$TAG" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Docker metadata
         id: docker_meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -135,7 +151,7 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            type=raw,value=latest,enable=${{ github.event_name == 'release' && github.event.action == 'published' && github.event.release.prerelease == false }}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' && github.event.action == 'published' && github.event.release.prerelease == false && steps.newest.outputs.latest == 'true' }}
             type=ref,event=tag
             type=ref,event=branch
 

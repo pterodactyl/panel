@@ -21,11 +21,17 @@ jobs:
       contents: read
       packages: write
     steps:
+      # The highest published stable release, not GitHub's "Latest" badge, which a 1.x release
+      # published after 2.0 can take. Matches how docker.yaml decides which release gets :latest.
       - name: Resolve latest release
         id: release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)" >> "$GITHUB_OUTPUT"
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' | sort -V | tail -n 1)
+          test -n "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Code checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
