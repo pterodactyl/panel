@@ -22,6 +22,11 @@ class DecompressFilesRequest extends ClientApiRequest
         return [
             'root' => 'sometimes|nullable|string',
             'file' => 'required|string',
+            // The directory to extract the archive into, relative to the root unless it starts
+            // with a slash. When this or "overwrite" is sent, existing files are not replaced
+            // unless "overwrite" is true.
+            'destination' => 'sometimes|nullable|string|max:4096',
+            'overwrite' => 'sometimes|boolean',
         ];
     }
 }

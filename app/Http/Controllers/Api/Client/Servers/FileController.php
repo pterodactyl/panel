@@ -190,21 +190,37 @@ class FileController extends ClientApiController
     }
 
     /**
+     * Extracts an archive. A request without a destination or an overwrite option extracts into
+     * the root directory and replaces files that exist, as it always has. A request with either
+     * extracts into the destination and answers with a 409 listing the files that would be replaced,
+     * rather than replacing them, unless overwrite is true.
+     *
      * @throws \Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException
+     * @throws \Pterodactyl\Exceptions\Http\Server\ArchiveExtractionConflictException
      */
     public function decompress(DecompressFilesRequest $request, Server $server): JsonResponse
     {
         set_time_limit(300);
 
+        $destination = $request->filled('destination') ? $request->input('destination') : null;
+        $overwrite = $request->has('overwrite') ? $request->boolean('overwrite') : null;
+
         $this->fileRepository->setServer($server)->decompressFile(
             $request->input('root'),
-            $request->input('file')
+            $request->input('file'),
+            $destination,
+            $overwrite
         );
 
-        Activity::event('server:file.decompress')
+        $activity = Activity::event('server:file.decompress')
             ->property('directory', $request->input('root'))
-            ->property('files', $request->input('file'))
-            ->log();
+            ->property('files', $request->input('file'));
+
+        if (!is_null($destination)) {
+            $activity->property('destination', $destination);
+        }
+
+        $activity->log();
 
         return new JsonResponse([], JsonResponse::HTTP_NO_CONTENT);
     }

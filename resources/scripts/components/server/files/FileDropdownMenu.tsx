@@ -28,9 +28,9 @@ import DropdownMenu from '@/components/elements/DropdownMenu';
 import styled from 'styled-components/macro';
 import useEventListener from '@/plugins/useEventListener';
 import compressFiles from '@/api/server/files/compressFiles';
-import decompressFiles from '@/api/server/files/decompressFiles';
 import isEqual from 'react-fast-compare';
 import ChmodFileModal from '@/components/server/files/ChmodFileModal';
+import UnarchiveDialog from '@/components/server/files/UnarchiveDialog';
 import { Dialog } from '@/components/elements/dialog';
 
 type ModalType = 'rename' | 'move' | 'chmod';
@@ -59,6 +59,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
     const [showSpinner, setShowSpinner] = useState(false);
     const [modal, setModal] = useState<ModalType | null>(null);
     const [showConfirmation, setShowConfirmation] = useState(false);
+    const [showUnarchive, setShowUnarchive] = useState(false);
 
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const { mutate } = useFileManagerSwr();
@@ -117,18 +118,14 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
             .then(() => setShowSpinner(false));
     };
 
-    const doUnarchive = () => {
-        setShowSpinner(true);
-        clearFlashes('files');
-
-        decompressFiles(uuid, directory, file.name)
-            .then(() => mutate())
-            .catch((error) => clearAndAddHttpError({ key: 'files', error }))
-            .then(() => setShowSpinner(false));
-    };
-
     return (
         <>
+            <UnarchiveDialog
+                open={showUnarchive}
+                onClose={() => setShowUnarchive(false)}
+                fileName={file.name}
+                onExtracted={() => mutate()}
+            />
             <Dialog.Confirm
                 open={showConfirmation}
                 onClose={() => setShowConfirmation(false)}
@@ -178,7 +175,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                 )}
                 {file.isArchiveType() ? (
                     <Can action={'file.create'}>
-                        <Row onClick={doUnarchive} icon={faBoxOpen} title={'Unarchive'} />
+                        <Row onClick={() => setShowUnarchive(true)} icon={faBoxOpen} title={'Unarchive'} />
                     </Can>
                 ) : (
                     <Can action={'file.archive'}>

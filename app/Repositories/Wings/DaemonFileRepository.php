@@ -8,8 +8,10 @@ use Pterodactyl\Models\Server;
 use Psr\Http\Message\ResponseInterface;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\TransferException;
+use Pterodactyl\Exceptions\DisplayException;
 use Pterodactyl\Exceptions\Http\Server\FileSizeTooLargeException;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Exceptions\Http\Server\ArchiveExtractionConflictException;
 
 /**
  * @method \Pterodactyl\Repositories\Wings\DaemonFileRepository setNode(\Pterodactyl\Models\Node $node)
@@ -222,27 +224,81 @@ class DaemonFileRepository extends DaemonRepository
     /**
      * Decompresses a given archive file.
      *
+     * When no destination and no overwrite option are given the archive is extracted into the
+     * root directory and replaces any files that exist, as it always has. When either is given
+     * the archive is extracted into the destination, and Wings refuses to replace files that
+     * exist unless $overwrite is true.
+     *
+     * @throws DisplayException
      * @throws DaemonConnectionException
+     * @throws ArchiveExtractionConflictException
      */
-    public function decompressFile(?string $root, string $file): ResponseInterface
+    public function decompressFile(?string $root, string $file, ?string $destination = null, ?bool $overwrite = null): ResponseInterface
     {
         Assert::isInstanceOf($this->server, Server::class);
 
+        // A destination or overwrite protection can only be honored by the extract endpoint. Sending
+        // them to the decompress endpoint of a Wings that does not have the former would extract
+        // into the wrong directory, and replace files, without anything saying so. The extract endpoint
+        // is not found on such a Wings, so the request fails instead.
+        $protected = !is_null($destination) || !is_null($overwrite);
+
+        $payload = ['root' => $root ?? '/', 'file' => $file];
+        if ($protected) {
+            $payload['destination'] = $destination ?? '';
+            $payload['overwrite'] = $overwrite ?? false;
+        }
+
         try {
             return $this->getHttpClient()->post(
-                sprintf('/api/servers/%s/files/decompress', $this->server->uuid),
+                sprintf('/api/servers/%s/files/%s', $this->server->uuid, $protected ? 'extract' : 'decompress'),
                 [
-                    'json' => [
-                        'root' => $root ?? '/',
-                        'file' => $file,
-                    ],
+                    'json' => $payload,
                     // Wait for up to 15 minutes for the decompress to be completed when calling this endpoint
                     // since it will likely take quite awhile for large directories.
                     'timeout' => 60 * 15,
                 ]
             );
+        } catch (ClientException $exception) {
+            if ($protected) {
+                $this->throwIfExtractionRejected($exception);
+            }
+
+            throw new DaemonConnectionException($exception);
         } catch (TransferException $exception) {
             throw new DaemonConnectionException($exception);
+        }
+    }
+
+    /**
+     * Turns the responses of the extract endpoint that are meant for the person extracting into
+     * exceptions that say so. Any other response is left to be handled as a daemon error.
+     *
+     * @throws DisplayException
+     * @throws ArchiveExtractionConflictException
+     */
+    private function throwIfExtractionRejected(ClientException $exception): void
+    {
+        $response = $exception->getResponse();
+        $body = json_decode((string) $response->getBody(), true);
+
+        // A Wings that does not have the endpoint answers with a plain text 404, where a missing
+        // server or a rejected request is answered with a JSON error.
+        if ($response->getStatusCode() === 404 && !is_array($body)) {
+            throw new DisplayException('The node this server is on is running a version of Wings that cannot extract into a destination or protect existing files. Update Wings on the node and try again.', $exception);
+        }
+
+        $codes = ['E_EXTRACT_CONFLICT', 'E_EXTRACT_BLOCKED'];
+        if ($response->getStatusCode() === 409 && is_array($body) && in_array($body['code'] ?? null, $codes, true)) {
+            $conflicts = array_values(array_filter($body['conflicts'] ?? [], 'is_string'));
+
+            throw new ArchiveExtractionConflictException(
+                is_string($body['error'] ?? null) ? $body['error'] : 'Extracting this archive would overwrite files that already exist.',
+                $conflicts,
+                (int) ($body['total'] ?? count($conflicts)),
+                $body['code'] === 'E_EXTRACT_BLOCKED',
+                $exception
+            );
         }
     }
 
