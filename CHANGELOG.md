@@ -3,6 +3,17 @@ This file is a running track of new features and fixes to each version of the pa
 
 This project follows [Semantic Versioning](http://semver.org) guidelines.
 
+## v2.0.0
+The first stable 2.0 release. To move a 1.x Panel to 2.0, follow [Upgrading From 1.x](https://docs.pterodactyl.io/v2/upgrading/upgrading-from-v1); `p:upgrade` does not upgrade a 1.x Panel to 2.0.
+
+### Fixed
+* `p:upgrade --release=v2.0.1` downloads 2.0.1 instead of requesting a `vv2.0.1` archive that does not exist.
+
+### Changed
+* `p:upgrade` installs the newest published 2.x release instead of GitHub's latest release, and only installs 2.x releases. It refuses a `--release` from another major version, and reads the version inside the downloaded archive before maintenance mode, stopping if the archive is not a 2.x release.
+* `p:upgrade` downloads and checks the archive before putting the Panel into maintenance mode, so a failed download leaves the Panel online.
+* The `latest` Docker image tag only moves to the newest published stable release. Publishing an older release, such as a 1.x fix after 2.0, no longer moves it back.
+
 ## v2.0.0-beta.4
 ### Fixed
 * Statements run against database hosts quote names and passwords correctly.
