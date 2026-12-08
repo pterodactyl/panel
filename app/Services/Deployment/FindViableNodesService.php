@@ -4,6 +4,7 @@ namespace Pterodactyl\Services\Deployment;
 
 use Pterodactyl\Models\Node;
 use Webmozart\Assert\Assert;
+use Pterodactyl\Models\Server;
 use Illuminate\Support\Collection;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Pterodactyl\Exceptions\Service\Deployment\NoViableNodeException;
@@ -71,19 +72,30 @@ class FindViableNodesService
         Assert::integer($this->disk, 'Disk space must be an int, got %s');
         Assert::integer($this->memory, 'Memory usage must be an int, got %s');
 
+        // The resource totals have to be aggregated before they are joined onto the nodes
+        // rather than grouped on afterwards. MariaDB with ONLY_FULL_GROUP_BY enabled - which
+        // the mariadb connection turns on - refuses `select nodes.* ... group by nodes.id`
+        // because the remaining node columns are not functionally dependent on the grouping
+        // column as far as it is concerned, so the query fails with error 1055.
+        $resources = Server::query()
+            ->select('node_id')
+            ->selectRaw('IFNULL(SUM(memory), 0) as sum_memory')
+            ->selectRaw('IFNULL(SUM(disk), 0) as sum_disk')
+            ->groupBy('node_id');
+
         $query = Node::query()->select('nodes.*')
-            ->selectRaw('IFNULL(SUM(servers.memory), 0) as sum_memory')
-            ->selectRaw('IFNULL(SUM(servers.disk), 0) as sum_disk')
-            ->leftJoin('servers', 'servers.node_id', '=', 'nodes.id')
+            ->selectRaw('IFNULL(node_resources.sum_memory, 0) as sum_memory')
+            ->selectRaw('IFNULL(node_resources.sum_disk, 0) as sum_disk')
+            ->leftJoinSub($resources, 'node_resources', 'node_resources.node_id', '=', 'nodes.id')
             ->where('nodes.public', 1);
 
         if (!empty($this->locations)) {
             $query = $query->whereIn('nodes.location_id', $this->locations);
         }
 
-        $results = $query->groupBy('nodes.id')
-            ->havingRaw('(IFNULL(SUM(servers.memory), 0) + ?) <= (nodes.memory * (1 + (nodes.memory_overallocate / 100)))', [$this->memory])
-            ->havingRaw('(IFNULL(SUM(servers.disk), 0) + ?) <= (nodes.disk * (1 + (nodes.disk_overallocate / 100)))', [$this->disk]);
+        $results = $query
+            ->whereRaw('(IFNULL(node_resources.sum_memory, 0) + ?) <= (nodes.memory * (1 + (nodes.memory_overallocate / 100)))', [$this->memory])
+            ->whereRaw('(IFNULL(node_resources.sum_disk, 0) + ?) <= (nodes.disk * (1 + (nodes.disk_overallocate / 100)))', [$this->disk]);
 
         if (!is_null($page)) {
             $results = $results->paginate($perPage ?? 50, ['*'], 'page', $page);
