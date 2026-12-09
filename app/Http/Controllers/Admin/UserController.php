@@ -94,6 +94,10 @@ class UserController extends Controller
             throw new DisplayException(__('admin/user.exceptions.delete_self'));
         }
 
+        if ((int) $user->id === 1) {
+            abort(403, 'The primary administrator account cannot be deleted.');
+        }
+
         $this->deletionService->handle($user);
 
         return redirect()->route('admin.users');
@@ -107,10 +111,18 @@ class UserController extends Controller
      */
     public function store(NewUserFormRequest $request): RedirectResponse
     {
-        $user = $this->creationService->handle($request->normalize());
+        $data = $request->normalize();
+        if ((int) $request->user()->id !== 1) {
+            // Secondary administrators may create standard users, never administrators.
+            $data['root_admin'] = false;
+        }
+
+        $user = $this->creationService->handle($data);
         $this->alert->success($this->translator->get('admin/user.notices.account_created'))->flash();
 
-        return redirect()->route('admin.users.view', $user->id);
+        return (int) $request->user()->id === 1
+            ? redirect()->route('admin.users.view', $user->id)
+            : redirect()->route('admin.index');
     }
 
     /**
@@ -121,6 +133,10 @@ class UserController extends Controller
      */
     public function update(UserFormRequest $request, User $user): RedirectResponse
     {
+        if ((int) $user->id === 1) {
+            abort(403, 'The primary administrator account cannot be modified here.');
+        }
+
         $this->updateService
             ->setUserLevel(User::USER_LEVEL_ADMIN)
             ->handle($user, $request->normalize());
