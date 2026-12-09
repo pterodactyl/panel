@@ -1,10 +1,10 @@
 <?php
 
-namespace Pterodactyl\\Http\\Controllers\\Admin;
+namespace Pterodactyl\Http\Controllers\Admin;
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\View\\View;
-use Pterodactyl\\Http\\Controllers\\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use Pterodactyl\Http\Controllers\Controller;
 
 class ProtectionCenterController extends Controller
 {
