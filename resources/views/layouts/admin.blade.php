@@ -151,6 +151,9 @@
                             </a>
                         </li>
                         @if (Auth::id() === 1)
+                        <li class="{{ Route::currentRouteName() !== 'admin.protection' ?: 'active' }}">
+                            <a href="{{ route('admin.protection') }}"><i class="fa fa-shield"></i> <span>Protection Center</span></a>
+                        </li>
                         <li class="header">SERVICE MANAGEMENT</li>
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.mounts') ?: 'active' }}">
                             <a href="{{ route('admin.mounts') }}">
