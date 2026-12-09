@@ -753,7 +753,7 @@ fixtures. Its names, contexts, slots and fixtures also ship as `@pterodactyl/sdk
 ### Overriding a view
 
 Declare the views an extension overrides in `extension.json` under `ui.views`, with a
-`requires.sdk` constraint such as `>=2.0.0-beta.5 <3.0`, and register each layer with
+`requires.sdk` constraint such as `>=2.0.0 <3.0`, and register each layer with
 `views.override(name, layer)` during `setup`. A layer is a component, or `{ load }` with an
 importer the panel calls when the view first renders. Overrides are not exclusive: several
 enabled extensions and the active theme may override the same view, and each layer's `Default`
@@ -767,7 +767,7 @@ and otherwise alphabetical by id, so the last one is outermost and decides wheth
     "id": "billing",
     "name": "Billing",
     "version": "1.0.0",
-    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0-beta.5 <3.0" },
+    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0 <3.0" },
     "ui": {
         "entry": "dist/client.js",
         "prefix": "bl",

@@ -198,7 +198,7 @@ hairlines instead.
     "type": "theme",
     "name": "Sunrise",
     "version": "1.0.0",
-    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0-beta.5 <3.0" },
+    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0 <3.0" },
     "theme": {
         "stylesheet": "dist/theme.css",
         "schemes": ["dark", "light"]
@@ -924,7 +924,7 @@ it in a section of the settings dialog, picked from a list; settings without one
     "type": "theme",
     "name": "Sunrise",
     "version": "1.0.0",
-    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0-beta.5 <3.0" },
+    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0 <3.0" },
     "ui": { "entry": "dist/client.js" },
     "theme": {
         "stylesheet": "dist/theme.css",
@@ -1037,7 +1037,7 @@ test of the chain.
     "type": "theme",
     "name": "Aurora Sunset",
     "version": "1.0.0",
-    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0-beta.5 <3.0", "extensions": { "aurora": "^1.0" } },
+    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0 <3.0", "extensions": { "aurora": "^1.0" } },
     "ui": { "entry": "dist/client.js" },
     "theme": {
         "extends": "aurora",
@@ -1288,11 +1288,10 @@ disabled or removed.
 
 ### Versions
 
-Declare `requires.panel` and `requires.sdk` (`>=2.0.0-beta.5 <3.0`). During the 2.0 betas, view names,
-models and fixtures, and the primitives' parts and state, can change in any beta. Build against
-the SDK of the panel you target. After updating it, `npm run typecheck` catches a changed model field
-or an overridden view the new SDK does not have; then rebuild. From 2.0, additions to the
-contract are minor versions and removals major.
+Declare `requires.panel` and `requires.sdk` (`>=2.0.0 <3.0`). Build against the SDK of the panel
+you target. After updating it, `npm run typecheck` catches a changed model field or an overridden
+view the new SDK does not have; then rebuild. Within 2.x, additions to the contract are minor
+versions and removals major.
 
 ## Reference
 
