@@ -8,6 +8,13 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::create('roxy_security_settings', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->boolean('enabled')->default(false);
+            $table->string('description', 191);
+            $table->timestamps();
+        });
+
         Schema::create('roxy_security_events', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('server_id')->nullable()->index();
@@ -23,5 +30,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('roxy_security_events');
+        Schema::dropIfExists('roxy_security_settings');
     }
 };
