@@ -75,6 +75,11 @@ class CreateServerController extends Controller
             unset($data['custom_image']);
         }
 
+        // Secondary administrators may only create servers for their own account.
+        if ((int) $request->user()->id !== 1) {
+            $data['owner_id'] = $request->user()->id;
+        }
+
         $server = $this->creationService->handle($data);
 
         $this->alert->success(trans('admin/server.alerts.server_created'))->flash();
