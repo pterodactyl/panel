@@ -70,9 +70,16 @@ class ServersController extends Controller
      */
     public function setDetails(ServerDetailsFormRequest $request, Server $server): RedirectResponse
     {
-        $this->detailsModificationService->handle($server, $request->normalize([
+        $data = $request->normalize([
             'owner_id', 'external_id', 'name', 'description',
-        ]));
+        ]);
+
+        // Secondary administrators cannot transfer server ownership.
+        if ((int) $request->user()->id !== 1) {
+            $data['owner_id'] = $request->user()->id;
+        }
+
+        $this->detailsModificationService->handle($server, $data);
 
         $this->alert->success(trans('admin/server.alerts.details_updated'))->flash();
 
