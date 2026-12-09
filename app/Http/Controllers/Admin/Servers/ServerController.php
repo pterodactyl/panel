@@ -18,7 +18,7 @@ class ServerController extends Controller
      */
     public function index(Request $request): View
     {
-        $servers = QueryBuilder::for(Server::query()->with('node', 'user', 'allocation'))
+        $servers = QueryBuilder::for(Server::query()->when((int) $request->user()->id !== 1, fn ($query) => $query->where('owner_id', $request->user()->id))->with('node', 'user', 'allocation'))
             ->allowedFilters([
                 AllowedFilter::exact('owner_id'),
                 AllowedFilter::custom('*', new AdminServerFilter()),
