@@ -5,6 +5,7 @@ use Pterodactyl\Http\Controllers\Admin;
 use Pterodactyl\Http\Middleware\Admin\Servers\ServerInstalled;
 
 Route::get('/', [Admin\BaseController::class, 'index'])->name('admin.index');
+Route::get('/protection', [Admin\ProtectionCenterController::class, 'index'])->name('admin.protection');
 
 /*
 |--------------------------------------------------------------------------
