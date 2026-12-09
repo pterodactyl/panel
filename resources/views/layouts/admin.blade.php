@@ -33,9 +33,44 @@
             <script src="https://oss.maxcdn.com/html5shiv/3.7.3/html5shiv.min.js"></script>
             <script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
             <![endif]-->
+            <style>
+                /* ROXY Liquid Glass — progressive enhancement for the legacy admin UI. */
+                body.roxy-liquid-glass { background: radial-gradient(ellipse at 15% 0%, rgba(54, 111, 190, .28), transparent 42%), linear-gradient(145deg, #08111f, #101b2c 58%, #0b1422); color: #eaf2ff; }
+                .roxy-liquid-glass .main-header, .roxy-liquid-glass .main-sidebar, .roxy-liquid-glass .navbar,
+                .roxy-liquid-glass .content-wrapper, .roxy-liquid-glass .main-footer {
+                    background: rgba(13, 25, 43, .72) !important; color: #eaf2ff !important;
+                    border-color: rgba(190, 215, 255, .13) !important; backdrop-filter: blur(24px) saturate(165%);
+                    -webkit-backdrop-filter: blur(24px) saturate(165%);
+                }
+                .roxy-liquid-glass .main-header, .roxy-liquid-glass .main-sidebar { box-shadow: 0 12px 38px rgba(0,0,0,.22); }
+                .roxy-liquid-glass .content-wrapper { background: transparent !important; }
+                .roxy-liquid-glass .content { padding: 22px; }
+                .roxy-liquid-glass .box, .roxy-liquid-glass .small-box, .roxy-liquid-glass .info-box,
+                .roxy-liquid-glass .callout, .roxy-liquid-glass .modal-content, .roxy-liquid-glass .dropdown-menu {
+                    color: #eaf2ff !important; background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.035)) !important;
+                    border: 1px solid rgba(210,230,255,.17) !important; border-radius: 18px !important;
+                    box-shadow: 0 18px 45px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.12);
+                    backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+                }
+                .roxy-liquid-glass .box-header, .roxy-liquid-glass .box-footer { border-color: rgba(210,230,255,.12) !important; }
+                .roxy-liquid-glass .box-body, .roxy-liquid-glass .content-header, .roxy-liquid-glass .main-footer { color: #dce9fb !important; }
+                .roxy-liquid-glass .sidebar-menu>li>a, .roxy-liquid-glass .navbar a, .roxy-liquid-glass .main-header .logo { color: #dce9fb !important; transition: background .2s ease, color .2s ease; }
+                .roxy-liquid-glass .sidebar-menu>li>a:hover, .roxy-liquid-glass .sidebar-menu>li.active>a { background: rgba(130,180,255,.14) !important; color: #fff !important; border-left-color: #8fc5ff !important; }
+                .roxy-liquid-glass .sidebar-menu .header { color: #8ea8c8 !important; }
+                .roxy-liquid-glass .form-control, .roxy-liquid-glass select, .roxy-liquid-glass textarea {
+                    background: rgba(4,12,24,.45) !important; border: 1px solid rgba(190,215,255,.2) !important;
+                    border-radius: 10px !important; color: #edf5ff !important; box-shadow: inset 0 1px 4px rgba(0,0,0,.15);
+                }
+                .roxy-liquid-glass .table, .roxy-liquid-glass .table>thead>tr>th, .roxy-liquid-glass .table>tbody>tr>td { color: #e5efff; border-color: rgba(210,230,255,.12) !important; }
+                .roxy-liquid-glass .btn { border-radius: 10px; transition: transform .18s ease, box-shadow .18s ease; }
+                .roxy-liquid-glass .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(0,0,0,.2); }
+                .roxy-liquid-glass .text-muted, .roxy-liquid-glass .help-block { color: #9db2ce !important; }
+                @media (max-width: 767px) { .roxy-liquid-glass .content { padding: 12px; } .roxy-liquid-glass .box { border-radius: 14px !important; } }
+                @media (prefers-reduced-motion: reduce) { .roxy-liquid-glass * { transition: none !important; animation: none !important; } }
+            </style>
         @show
     </head>
-    <body class="hold-transition skin-blue fixed sidebar-mini">
+    <body class="hold-transition skin-blue fixed sidebar-mini roxy-liquid-glass">
         <div class="wrapper">
             <header class="main-header">
                 <a href="{{ route('index') }}" class="logo">
@@ -75,6 +110,7 @@
                                 <i class="fa fa-home"></i> <span>Overview</span>
                             </a>
                         </li>
+                        @if (Auth::id() === 1)
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.settings') ?: 'active' }}">
                             <a href="{{ route('admin.settings')}}">
                                 <i class="fa fa-wrench"></i> <span>Settings</span>
@@ -85,7 +121,9 @@
                                 <i class="fa fa-gamepad"></i> <span>Application API</span>
                             </a>
                         </li>
+                        @endif
                         <li class="header">MANAGEMENT</li>
+                        @if (Auth::id() === 1)
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.databases') ?: 'active' }}">
                             <a href="{{ route('admin.databases') }}">
                                 <i class="fa fa-database"></i> <span>Databases</span>
@@ -101,16 +139,18 @@
                                 <i class="fa fa-sitemap"></i> <span>Nodes</span>
                             </a>
                         </li>
+                        @endif
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.servers') ?: 'active' }}">
                             <a href="{{ route('admin.servers') }}">
                                 <i class="fa fa-server"></i> <span>Servers</span>
                             </a>
                         </li>
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.users') ?: 'active' }}">
-                            <a href="{{ route('admin.users') }}">
-                                <i class="fa fa-users"></i> <span>Users</span>
+                            <a href="{{ Auth::id() === 1 ? route('admin.users') : route('admin.users.new') }}">
+                                <i class="fa fa-users"></i> <span>{{ Auth::id() === 1 ? 'Users' : 'Create User' }}</span>
                             </a>
                         </li>
+                        @if (Auth::id() === 1)
                         <li class="header">SERVICE MANAGEMENT</li>
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.mounts') ?: 'active' }}">
                             <a href="{{ route('admin.mounts') }}">
@@ -122,6 +162,7 @@
                                 <i class="fa fa-th-large"></i> <span>Nests</span>
                             </a>
                         </li>
+                        @endif
                     </ul>
                 </section>
             </aside>
