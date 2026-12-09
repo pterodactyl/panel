@@ -1,11 +1,11 @@
 <?php
 
-namespace Pterodactyl\\Http\\Middleware;
+namespace Pterodactyl\Http\Middleware;
 
 use Closure;
-use Illuminate\\Http\\Request;
-use Pterodactyl\\Models\\Server;
-use Symfony\\Component\\HttpKernel\\Exception\\AccessDeniedHttpException;
+use Illuminate\Http\Request;
+use Pterodactyl\Models\Server;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Restricts secondary administrators to creating accounts/servers and managing
