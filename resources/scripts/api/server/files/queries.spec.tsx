@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import http from '@/api/http';
 import {
     chmodFilesInput,
+    decompressFileInput,
     renameFilesInput,
     serverFileContentQueryOptions,
     serverFilesQueryKey,
     useChmodFiles,
+    useDecompressFile,
     useRenameFiles,
     useUploadFiles,
     type FileUploadOutcome,
@@ -205,6 +207,103 @@ describe('file queries', () => {
         expect(client.getQueryData<{ data: { attributes: object }[] }>(listing)?.data[0].attributes).toMatchObject({
             mode: '-rw-r--r--',
             mode_bits: '0644',
+        });
+    });
+
+    describe('extracting archives', () => {
+        let sent: unknown;
+        const failWith = (status: number, data: unknown) => {
+            http.defaults.adapter = (async (config) => {
+                throw new axios.AxiosError(
+                    'Request failed',
+                    'ERR_BAD_REQUEST',
+                    config,
+                    undefined,
+                    respond(config, data, status)
+                );
+            }) satisfies AxiosAdapter;
+        };
+
+        beforeEach(() => {
+            sent = undefined;
+            http.defaults.adapter = (async (config) => {
+                sent = JSON.parse(String(config.data));
+
+                return respond(config, '', 204);
+            }) satisfies AxiosAdapter;
+        });
+
+        it('sends only the root and file without options, as it always did', async () => {
+            const { result } = renderHook(() => useDecompressFile(), { wrapper });
+
+            await act(() => result.current.mutateAsync(decompressFileInput('server', '/config', 'world.tar.gz')));
+
+            expect(sent).toEqual({ root: '/config', file: 'world.tar.gz' });
+            expect(client.getQueryState(listing)?.isInvalidated).toBe(true);
+            expect(mocks.success).toHaveBeenCalledWith('Unarchive started');
+        });
+
+        it('sends the destination and overwrite option, and refreshes every listing', async () => {
+            const elsewhere = serverFilesQueryKey('server', '/backup');
+            client.setQueryData(elsewhere, { object: 'list', data: [] });
+            const { result } = renderHook(() => useDecompressFile(), { wrapper });
+
+            await act(() =>
+                result.current.mutateAsync(
+                    decompressFileInput('server', '/config', 'world.tar.gz', {
+                        destination: '/backup',
+                        overwrite: false,
+                    })
+                )
+            );
+
+            expect(sent).toEqual({ root: '/config', file: 'world.tar.gz', destination: '/backup', overwrite: false });
+            expect(client.getQueryState(elsewhere)?.isInvalidated).toBe(true);
+            expect(client.getQueryState(listing)?.isInvalidated).toBe(true);
+        });
+
+        it('does not report files that would be replaced as a failure', async () => {
+            failWith(409, {
+                errors: [
+                    {
+                        code: 'ArchiveExtractionConflictException',
+                        status: '409',
+                        detail: 'Extracting this archive would overwrite files that already exist.',
+                        meta: { conflicts: ['world/level.dat'], total: 1, blocking: false },
+                    },
+                ],
+            });
+            const { result } = renderHook(() => useDecompressFile(), { wrapper });
+
+            await act(() =>
+                result.current
+                    .mutateAsync(decompressFileInput('server', '/config', 'world.tar.gz', { overwrite: false }))
+                    .catch(() => undefined)
+            );
+
+            expect(mocks.error).not.toHaveBeenCalled();
+            expect(mocks.success).not.toHaveBeenCalled();
+            expect(client.getQueryState(listing)?.isInvalidated).toBe(false);
+        });
+
+        it.each([
+            [
+                'another conflict',
+                409,
+                { errors: [{ code: 'ServerStateConflictException', status: '409', detail: 'x' }] },
+            ],
+            ['a daemon error', 502, { errors: [{ code: 'DaemonConnectionException', status: '502', detail: 'x' }] }],
+        ])('still reports %s', async (_name, status, body) => {
+            failWith(status, body);
+            const { result } = renderHook(() => useDecompressFile(), { wrapper });
+
+            await act(() =>
+                result.current
+                    .mutateAsync(decompressFileInput('server', '/config', 'world.tar.gz', { overwrite: false }))
+                    .catch(() => undefined)
+            );
+
+            expect(mocks.error).toHaveBeenCalledWith(expect.anything(), 'Unable to unarchive file');
         });
     });
 

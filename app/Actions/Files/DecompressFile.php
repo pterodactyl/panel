@@ -11,11 +11,20 @@ use Pterodactyl\Models\Server;
 
 final readonly class DecompressFile implements DecompressesFiles
 {
-    public function decompress(Server $server, ?string $root, string $file): void
+    public function decompress(Server $server, ?string $root, string $file, ?string $destination = null, ?bool $overwrite = null): void
     {
         set_time_limit(300);
-        Daemon::server($server)->files()->decompressFile($root, $file);
+        Daemon::server($server)->files()->decompressFile($root, $file, $destination, $overwrite);
 
-        Activity::event('server:file.decompress')->subject($server)->property(['directory' => $root, 'files' => $file])->log();
+        $activity = Activity::event('server:file.decompress')->subject($server)->property(['directory' => $root, 'files' => $file]);
+        if ($destination !== null) {
+            $activity->property('destination', $destination);
+        }
+
+        if ($overwrite === true) {
+            $activity->property('overwrite', true);
+        }
+
+        $activity->log();
     }
 }

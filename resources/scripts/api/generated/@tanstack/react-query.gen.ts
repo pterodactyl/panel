@@ -5260,7 +5260,7 @@ export const clientDecompressFileMutationKey = (options?: Partial<Options<Client
 /**
  * Decompress file
  *
- * Extracts an archive in a server directory.
+ * Extracts an archive in a server directory. Without a destination or overwrite option the files are extracted next to the archive and replace files that exist. With either, they are extracted into the destination (relative to the directory, or to the server root when it starts with a slash), which is created if needed, and files that exist are only replaced when overwrite is true. Anything that would be replaced is listed under meta of the 409 error, and nothing is extracted.
  */
 export const clientDecompressFileMutation = (options?: Partial<Options<ClientDecompressFileData>>): UseMutationOptions<ClientDecompressFileResponse, AxiosError<ClientDecompressFileError>, Options<ClientDecompressFileData>> => {
     const mutationOptions: UseMutationOptions<ClientDecompressFileResponse, AxiosError<ClientDecompressFileError>, Options<ClientDecompressFileData>> = {

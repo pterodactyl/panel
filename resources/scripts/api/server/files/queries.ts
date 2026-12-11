@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { cleanDirectoryPath, fileBitsToString, newDirectoryDisplayName } from '@/helpers';
 
 import { removeListItems, updateListItems } from '@/api/queryData';
+import { extractionConflict } from '@/api/server/files/extraction';
 import {
     clientChangeFilePermissionsMutation,
     clientCompressFilesMutation,
@@ -113,13 +114,22 @@ export const compressFilesInput = (
     timeoutErrorMessage: 'It looks like this archive is taking a long time to generate. It will appear once completed.',
 });
 
+/** What to do besides extracting an archive next to itself, which replaces the files that exist. */
+export interface DecompressOptions {
+    /** The directory to extract into, relative to the root, or to the server root when it starts with a slash. */
+    destination?: string;
+    /** Whether files that already exist may be replaced. Without it they are not, and the request is rejected. */
+    overwrite?: boolean;
+}
+
 export const decompressFileInput = (
     uuid: string,
     directory: string,
-    file: string
+    file: string,
+    options: DecompressOptions = {}
 ): Options<ClientDecompressFileData> => ({
     path: { server_uuid: uuid },
-    body: { root: directory, file },
+    body: { root: directory, file, ...options },
     timeout: 300000,
     timeoutErrorMessage:
         'It looks like this archive is taking a long time to be unarchived. Once completed the unarchived files will appear.',
@@ -396,13 +406,21 @@ export const useDecompressFile = () => {
     return useMutation({
         ...clientDecompressFileMutation(),
         onSuccess: async (_data, { path, body }) => {
-            if (body?.root) {
+            if (body?.destination) {
+                // Any directory can have been extracted into.
+                await queryClient.invalidateQueries({ queryKey: allServerFilesQueryKey(path.server_uuid) });
+            } else if (body?.root) {
                 await queryClient.invalidateQueries({ queryKey: serverFilesQueryKey(path.server_uuid, body.root) });
             }
 
             toast.success('Unarchive started');
         },
-        onError: (error) => notifyHttpError(error, 'Unable to unarchive file'),
+        onError: (error) => {
+            // Files that would be replaced are asked about by whoever extracts, which is not a failure.
+            if (extractionConflict(error) === null) {
+                notifyHttpError(error, 'Unable to unarchive file');
+            }
+        },
     });
 };
 

@@ -23,13 +23,14 @@ import {
     useServerFiles,
     type FileObject,
 } from '@/api/server/files/queries';
+import { extractionConflict } from '@/api/server/files/extraction';
 import { useCurrentServer } from '@/api/server/queries';
 import type { FileManagerSlotData } from '@/extensions/registry';
 import type { CorePanelDestination } from '@/sdk/navigation';
-import { encodePathSegments, normalizeServerPath } from '@/helpers';
+import { encodePathSegments, normalizeServerPath, resolveDestination } from '@/helpers';
 import { usePermissions } from '@/plugins/usePermissions';
 import { useSelectedFiles, useServerDirectory, useServerStore } from '@/state/server';
-import type { FileManagerEntry, FileManagerModel, FileUpload } from '@/views/server/files';
+import type { FileExtractResult, FileManagerEntry, FileManagerModel, FileUpload } from '@/views/server/files';
 import { fileBreadcrumbs, fileListDestination } from './breadcrumbs';
 import useFileUploader from './useFileUploader';
 
@@ -246,10 +247,24 @@ export default function useFileManagerModel(): FileManagerModel {
                 await compressFiles(compressFilesInput(uuid, directory, [...names]));
                 deselect(names);
             },
-            extract: async (name) => {
+            extract: async (name, options): Promise<FileExtractResult> => {
                 allow(canCreate, 'file.create');
                 allow(canUpdate, 'file.update');
-                await decompressFile(decompressFileInput(uuid, directory, name));
+
+                try {
+                    await decompressFile(decompressFileInput(uuid, directory, name, options));
+                } catch (error) {
+                    // Files that would be replaced are for the caller to ask about, rather than a failure.
+                    const conflict = extractionConflict(error);
+
+                    if (conflict === null) {
+                        throw error;
+                    }
+
+                    return { status: 'conflict', conflict };
+                }
+
+                return { status: 'extracted' };
             },
             chmod: async (changed) => {
                 allow(canUpdate, 'file.update');
@@ -317,6 +332,7 @@ export default function useFileManagerModel(): FileManagerModel {
             },
             uploads,
             resolve: (name) => normalizeServerPath(join(directory, name)),
+            resolveDestination: (destination) => resolveDestination(directory, destination),
             actions,
             slot,
         }),

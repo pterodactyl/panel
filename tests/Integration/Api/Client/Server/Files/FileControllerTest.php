@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Tests\Pest\Integration\Api\Client\Server\Files\FileControllerTest;
 
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Event;
 use Pterodactyl\Enum\Permissions;
 use Pterodactyl\Events\ActivityLogged;
+use Pterodactyl\Models\ActivityLog;
 use Pterodactyl\Tests\Integration\Api\Client\ClientApiIntegrationTestCase;
 use Pterodactyl\Tests\Support\Fakes\FakeDaemonFile;
 
@@ -142,6 +144,75 @@ test('decompress requires both create and update permission', function (Permissi
     $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/', 'file' => 'archive.tar.gz'])->assertForbidden();
     expect($fake->callsFor('decompressFile'))->toBeEmpty();
 })->with(['create only' => Permissions::FileCreate, 'update only' => Permissions::FileUpdate]);
+test('a request without a destination or overwrite option is a plain decompress', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/', 'file' => 'archive.tar.gz'])->assertNoContent();
+    expect($fake->callsFor('extractFile'))->toBeEmpty();
+    expect($fake->callsFor('decompressFile')[0])->toMatchArray(['root' => '/', 'file' => 'archive.tar.gz', 'destination' => null, 'overwrite' => null]);
+    $this->assertActivityOn('server:file.decompress', $server);
+});
+dataset('extractionRequests', fn (): array => ['destination only' => [['destination' => '/world-backup'], '/world-backup', false], 'nested destination' => [['destination' => 'a/b/c', 'overwrite' => false], 'a/b/c', false], 'overwrite authorized' => [['destination' => 'backup', 'overwrite' => true], 'backup', true], 'overwrite option only' => [['overwrite' => false], '', false]]);
+test('an archive can be extracted into a destination without replacing files', function (array $options, string $destination, bool $overwrite): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/store', 'file' => 'something.zip', ...$options])->assertNoContent();
+    $fake->assertFileExtracted('/store', 'something.zip', $destination, $overwrite);
+    expect($fake->callsFor('decompressFile'))->toBeEmpty();
+    $this->assertActivityFor('server:file.decompress', $user, $server);
+})->with('extractionRequests');
+test('the destination and overwrite option are kept in the activity log', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    new FakeDaemonFile;
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/', 'file' => 'world.tar.gz', 'destination' => 'backup', 'overwrite' => true])->assertNoContent();
+    $properties = $this->assertActivityOn('server:file.decompress', $server)->properties;
+    expect($properties['destination'])->toBe('backup')->and($properties['overwrite'])->toBeTrue();
+});
+test('files that would be replaced are returned and nothing is logged', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(409, [], json_encode(['error' => 'Extracting this archive would overwrite files that already exist.', 'code' => 'E_EXTRACT_CONFLICT', 'conflicts' => ['world/level.dat', 'world/region/r.0.0.mca'], 'total' => 152], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/', 'file' => 'world.tar.gz', 'destination' => '/', 'overwrite' => false])->assertStatus(409)->assertJsonPath('errors.0.code', 'ArchiveExtractionConflictException')->assertJsonPath('errors.0.status', '409')->assertJsonPath('errors.0.detail', 'Extracting this archive would overwrite files that already exist.')->assertJsonPath('errors.0.meta.conflicts', ['world/level.dat', 'world/region/r.0.0.mca'])->assertJsonPath('errors.0.meta.total', 152)->assertJsonPath('errors.0.meta.blocking', false);
+    expect(ActivityLog::query()->where('event', 'server:file.decompress')->exists())->toBeFalse();
+});
+test('files that cannot be replaced are marked as blocking', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(409, [], json_encode(['error' => 'This archive contains files or directories that cannot replace existing ones of a different type.', 'code' => 'E_EXTRACT_BLOCKED', 'conflicts' => ['data'], 'total' => 1], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['file' => 'a.zip', 'overwrite' => true])->assertStatus(409)->assertJsonPath('errors.0.code', 'ArchiveExtractionConflictException')->assertJsonPath('errors.0.meta.blocking', true)->assertJsonPath('errors.0.meta.conflicts', ['data']);
+});
+test('a conflict without the paths still reports the conflict', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(409, [], json_encode(['code' => 'E_EXTRACT_CONFLICT'], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['file' => 'a.zip', 'destination' => 'x'])->assertStatus(409)->assertJsonPath('errors.0.code', 'ArchiveExtractionConflictException')->assertJsonPath('errors.0.meta.conflicts', [])->assertJsonPath('errors.0.meta.total', 0);
+});
+test('other conflicts from wings are not reported as files that would be replaced', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(409, [], json_encode(['error' => 'The server is busy.'], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['file' => 'a.zip', 'destination' => 'x'])->assertJsonPath('errors.0.code', 'DaemonConnectionException')->assertJsonMissingPath('errors.0.meta.conflicts');
+});
+test('a wings without the extract endpoint is reported instead of extracting elsewhere', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(404, [], '404 page not found');
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['file' => 'a.zip', 'destination' => 'x'])->assertStatus(400)->assertJsonPath('errors.0.detail', 'The node this server is on runs a version of Wings that cannot extract into a destination or keep existing files. Update Wings on the node and try again.');
+    expect($fake->callsFor('decompressFile'))->toBeEmpty();
+});
+test('a missing server stays a daemon error', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(404, [], json_encode(['error' => 'The requested resource does not exist on this instance.'], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['file' => 'a.zip', 'destination' => 'x'])->assertJsonPath('errors.0.code', 'DaemonConnectionException');
+});
+dataset('invalidExtractionOptions', fn (): array => ['overwrite is not a boolean' => [['overwrite' => 'maybe'], 'overwrite'], 'overwrite is null' => [['overwrite' => null], 'overwrite'], 'destination is not a string' => [['destination' => ['a']], 'destination'], 'destination is too long' => [['destination' => str_repeat('a', 2049)], 'destination']]);
+test('invalid extraction options are rejected before wings is called', function (array $options, string $field): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['file' => 'a.zip', ...$options])->assertUnprocessable()->assertJsonPath('errors.0.meta.source_field', $field);
+    $fake->assertNothingHappened();
+})->with('invalidExtractionOptions');
 test('files can be deleted', function (): void {
     [$user, $server] = $this->generateTestAccount([Permissions::FileDelete->value]);
     $fake = new FakeDaemonFile;
