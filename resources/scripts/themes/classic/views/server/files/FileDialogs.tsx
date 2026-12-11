@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Button, cn, Code, Dialog, Form, NewButton, SpinnerOverlay, useAppForm } from '@/sdk';
-import type { FileManagerModel } from '@/sdk/theme';
+import type { FileExtractConflict, FileManagerModel } from '@/sdk/theme';
 
 interface DialogProps {
     model: FileManagerModel;
@@ -162,5 +163,129 @@ export function NewDirectoryButton({ model }: { model: FileManagerModel }) {
                 </Dialog>
             )}
         </Dialog.Trigger>
+    );
+}
+
+/** The paths an extraction ran into, as many as Wings sent and how many more there are. */
+function ConflictList({ conflict }: { conflict: FileExtractConflict }) {
+    const more = conflict.total - conflict.paths.length;
+
+    return (
+        <div className='mt-4'>
+            <ul
+                aria-label='Conflicting paths'
+                className='max-h-48 overflow-y-auto rounded-md border border-border bg-muted p-3 font-mono text-xs break-all'
+            >
+                {conflict.paths.map((path) => (
+                    <li key={path}>{path}</li>
+                ))}
+            </ul>
+            {more > 0 && <p className='mt-1 text-xs text-muted-foreground'>and {more} more.</p>}
+        </div>
+    );
+}
+
+/**
+ * Extracts an archive into a destination. Files that already exist are never replaced without asking: the
+ * conflicts are listed, and extracting again with overwrite is up to the user.
+ */
+export function ExtractDialog({ model, file, ...props }: DialogProps & { file: string }) {
+    const [conflict, setConflict] = useState<FileExtractConflict | null>(null);
+    const [destination, setDestination] = useState('');
+    const [replacing, setReplacing] = useState(false);
+
+    const extract = async (to: string, overwrite: boolean) => {
+        // Failures have already been reported, and leave the dialog as it was.
+        const result = await model.actions.extract(file, { destination: to, overwrite }).catch(() => null);
+
+        if (result?.status === 'conflict') {
+            setConflict(result.conflict);
+        } else if (result?.status === 'extracted') {
+            props.onClose();
+        }
+    };
+
+    const form = useAppForm({
+        defaultValues: { destination: '' },
+        onSubmit: async ({ value }) => {
+            setDestination(value.destination);
+            await extract(value.destination, false);
+        },
+    });
+
+    return (
+        <>
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+                {(isSubmitting) => (
+                    <Dialog
+                        {...props}
+                        open={props.open && conflict === null}
+                        title='Unarchive'
+                        description={
+                            <>
+                                Extract&nbsp;<Code>{file}</Code>
+                            </>
+                        }
+                        preventExternalClose={isSubmitting}
+                        hideCloseIcon={isSubmitting}
+                    >
+                        <SpinnerOverlay visible={isSubmitting} />
+                        <Form form={form} className='m-0'>
+                            <form.AppField name='destination'>
+                                {(field) => (
+                                    <field.TextField
+                                        type='string'
+                                        id='extract_destination'
+                                        label='Destination'
+                                        description='Leave empty to extract into the current directory. A destination starting with a slash is relative to the root of your server, any other to the current directory. It is created if it does not exist.'
+                                        autoFocus
+                                    />
+                                )}
+                            </form.AppField>
+                            <form.Subscribe selector={(state) => state.values.destination}>
+                                {(value) => (
+                                    <p className='text-xs mt-2 text-muted-foreground'>
+                                        <strong className='text-foreground'>Extracts into:</strong>
+                                        &nbsp;/home/container/{model.resolveDestination(value)}
+                                    </p>
+                                )}
+                            </form.Subscribe>
+                            <div className='mt-4 flex justify-end'>
+                                <form.AppForm>
+                                    <form.SubmitButton>Unarchive</form.SubmitButton>
+                                </form.AppForm>
+                            </div>
+                        </Form>
+                    </Dialog>
+                )}
+            </form.Subscribe>
+            <Dialog.Confirm
+                open={props.open && conflict !== null && !conflict.blocking}
+                onClose={props.onClose}
+                title='Overwrite existing files?'
+                confirm='Overwrite'
+                pending={replacing}
+                onConfirmed={() => {
+                    setReplacing(true);
+                    void extract(destination, true).finally(() => setReplacing(false));
+                }}
+            >
+                The archive contains files that already exist in&nbsp;
+                <Code>/home/container/{model.resolveDestination(destination)}</Code>. Extracting will overwrite them.
+                {conflict && !conflict.blocking && <ConflictList conflict={conflict} />}
+            </Dialog.Confirm>
+            <Dialog
+                open={props.open && conflict !== null && conflict.blocking}
+                onClose={props.onClose}
+                title='Unable to unarchive'
+                description='The archive needs a file where there is a directory, or a directory where there is a file, and these cannot be replaced. Nothing was changed.'
+            >
+                {conflict && conflict.blocking && <ConflictList conflict={conflict} />}
+                <Dialog.Footer>
+                    <Button.Text onClick={props.onClose}>Close</Button.Text>
+                    <Button onClick={() => setConflict(null)}>Change destination</Button>
+                </Dialog.Footer>
+            </Dialog>
+        </>
     );
 }

@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Services\Daemon;
 
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Str;
+use Pterodactyl\Exceptions\DisplayException;
+use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Exceptions\Http\Server\ArchiveExtractionConflictException;
 use Pterodactyl\Exceptions\Http\Server\FileSizeTooLargeException;
+use Throwable;
 
 final readonly class FilesClient
 {
@@ -101,12 +106,33 @@ final readonly class FilesClient
         return $data;
     }
 
-    public function decompressFile(?string $root, string $file): Response
+    /**
+     * Extracts an archive. A request with neither a destination nor an overwrite option is a plain decompress
+     * into the root directory, which replaces the files that exist there. A request with either goes to Wings'
+     * extract endpoint, because a Wings without it would ignore the options on the decompress endpoint and
+     * extract into the wrong directory, replacing files, without saying so. It answers such a request with a
+     * 404 instead.
+     *
+     * @throws ArchiveExtractionConflictException
+     * @throws DaemonConnectionException
+     * @throws DisplayException
+     */
+    public function decompressFile(?string $root, string $file, ?string $destination = null, ?bool $overwrite = null): Response
     {
-        return $this->connection->request('POST', "/api/servers/{$this->uuid}/files/decompress", [
-            'json' => ['root' => $root ?? '/', 'file' => $file],
-            'timeout' => self::ARCHIVE_TIMEOUT,
-        ]);
+        $protected = $destination !== null || $overwrite !== null;
+        $json = ['root' => $root ?? '/', 'file' => $file];
+        if ($protected) {
+            $json += ['destination' => $destination ?? '', 'overwrite' => $overwrite ?? false];
+        }
+
+        try {
+            return $this->connection->request('POST', "/api/servers/{$this->uuid}/files/".($protected ? 'extract' : 'decompress'), [
+                'json' => $json,
+                'timeout' => self::ARCHIVE_TIMEOUT,
+            ]);
+        } catch (DaemonConnectionException $daemonConnectionException) {
+            throw $protected ? $this->extractionFailure($daemonConnectionException) : $daemonConnectionException;
+        }
     }
 
     /** @param array<mixed> $files */
@@ -134,6 +160,44 @@ final readonly class FilesClient
         }
 
         return $this->connection->request('POST', "/api/servers/{$this->uuid}/files/pull", $options);
+    }
+
+    /**
+     * Turns the answers of the extract endpoint that are meant for the person extracting into exceptions that
+     * say so. Any other failure is returned as it came.
+     */
+    private function extractionFailure(DaemonConnectionException $exception): Throwable
+    {
+        $previous = $exception->getPrevious();
+        $response = $previous instanceof RequestException ? $previous->response : null;
+        if (! $response instanceof Response) {
+            return $exception;
+        }
+
+        $body = $response->json();
+
+        // A Wings without the endpoint answers with a plain text 404, where a missing server or a
+        // rejected request is answered with a JSON error.
+        if ($response->status() === 404 && ! is_array($body)) {
+            return new DisplayException('The node this server is on runs a version of Wings that cannot extract into a destination or keep existing files. Update Wings on the node and try again.', $exception);
+        }
+
+        $code = is_array($body) ? ($body['code'] ?? null) : null;
+        if ($response->status() !== 409 || ! is_array($body) || ! in_array($code, ['E_EXTRACT_CONFLICT', 'E_EXTRACT_BLOCKED'], true)) {
+            return $exception;
+        }
+
+        $paths = $body['conflicts'] ?? [];
+        /** @var list<string> $conflicts */
+        $conflicts = array_values(array_filter(is_array($paths) ? $paths : [], is_string(...)));
+
+        return new ArchiveExtractionConflictException(
+            is_string($body['error'] ?? null) ? $body['error'] : 'Extracting this archive would overwrite files that already exist.',
+            $conflicts,
+            is_int($body['total'] ?? null) ? $body['total'] : count($conflicts),
+            $code === 'E_EXTRACT_BLOCKED',
+            $exception,
+        );
     }
 
     /** @return NormalizedValidationRules */

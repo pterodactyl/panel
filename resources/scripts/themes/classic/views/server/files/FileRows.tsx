@@ -24,13 +24,13 @@ import {
 } from '@/sdk';
 import { Slot, View, type FileManagerEntry, type FileManagerModel } from '@/sdk/theme';
 import { usePending } from '../usePending';
-import { ChmodDialog, RenameDialog } from './FileDialogs';
+import { ChmodDialog, ExtractDialog, RenameDialog } from './FileDialogs';
 
 const fileRowClass =
     'flex items-center cursor-pointer bg-card rounded-xs mb-px text-sm no-underline hover:text-foreground hover:bg-popover';
 const detailsClass = 'flex flex-1 items-center text-muted-foreground no-underline px-4 py-2 overflow-hidden truncate';
 
-type RowDialog = 'rename' | 'move' | 'chmod' | 'delete';
+type RowDialog = 'rename' | 'move' | 'chmod' | 'extract' | 'delete';
 
 interface RowActions {
     readonly permissions: FileManagerModel['permissions'];
@@ -123,6 +123,9 @@ export function RowActionsProvider({ model, children }: { model: FileManagerMode
                         onClose={close}
                     />
                 )}
+                {target && dialog === 'extract' && (
+                    <ExtractDialog key={name} model={model} open file={name} onClose={close} />
+                )}
                 <SpinnerOverlay visible={pending} fixed size='large' />
             </SlotContext.Provider>
         </RowActionsContext.Provider>
@@ -169,7 +172,7 @@ function ActionItems({ entry }: { entry: FileManagerEntry }) {
                 ? permissions.create &&
                   permissions.update && (
                       <DropdownMenuItem
-                          onClick={() => run(actions.extract(entry.name))}
+                          onClick={() => open('extract', entry)}
                           icon={PackageOpen}
                           description='Extract contents'
                       >
