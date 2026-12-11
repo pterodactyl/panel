@@ -63,6 +63,14 @@ final class InitiateBackup implements InitiatesBackups
         Validator::validate(['name' => $name, 'is_locked' => $this->isLocked, 'ignored_files' => $this->ignoredFiles], self::rules());
 
         [$backup, $rotated] = DB::transaction(/** @return array{Backup, Collection<int, Backup>} */ function () use ($server, $name, $override): array {
+            // Serialize per server on the server's own row (#7341): a locking
+            // read over `backups` range-locks the foreign-key index gap, so two
+            // creates for different servers could deadlock on the supremum
+            // record. The row lock opens no snapshot, so the plain counts
+            // below are this transaction's first reads and see every create
+            // the row lock waited on; different servers never contend.
+            $server->newQuery()->whereKey($server->getKey())->lockForUpdate()->toBase()->value('id');
+
             $limit = config('backups.throttles.limit');
             $period = config('backups.throttles.period');
             if ($period > 0) {
@@ -70,7 +78,6 @@ final class InitiateBackup implements InitiatesBackups
                     ->withTrashed()
                     ->nonFailed()
                     ->where('created_at', '>=', CarbonImmutable::now()->subSeconds($period))
-                    ->lockForUpdate()
                     ->count();
                 if ($previousCount >= $limit) {
                     $message = sprintf('Only %d backups may be generated within a %d second span of time.', $limit, $period);
@@ -86,7 +93,7 @@ final class InitiateBackup implements InitiatesBackups
             }
 
             $rotated = new Collection;
-            $count = $server->backups()->nonFailed()->lockForUpdate()->count();
+            $count = $server->backups()->nonFailed()->count();
             if (! $server->backup_limit || $count >= $server->backup_limit) {
                 // Do not allow the user to continue if this server is already at its limit and can't override.
                 if (! $override || $server->backup_limit <= 0) {
