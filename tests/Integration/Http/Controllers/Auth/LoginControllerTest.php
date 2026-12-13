@@ -86,6 +86,19 @@ test('login is locked out after repeated failures', function () {
     $this->postJson(route('auth.login'), ['user' => $user->username, 'password' => 'password'])->assertTooManyRequests();
     $this->assertGuest();
 });
+test('the login lockout is tracked per account, not per address', function () {
+    $locked = User::factory()->create();
+    $other = User::factory()->create();
+
+    for ($i = 0; $i < config('auth.lockout.attempts'); $i++) {
+        $this->postJson(route('auth.login'), ['user' => $locked->username, 'password' => 'wrong'])->assertBadRequest();
+    }
+
+    $this->postJson(route('auth.login'), ['user' => $locked->username, 'password' => 'password'])->assertTooManyRequests();
+
+    // the same client address can still sign in as somebody else
+    $this->postJson(route('auth.login'), ['user' => $other->username, 'password' => 'password'])->assertOk();
+});
 test('user can log out', function () {
     $user = User::factory()->create();
     $this->actingAs($user)->postJson(route('auth.logout'))->assertNoContent();

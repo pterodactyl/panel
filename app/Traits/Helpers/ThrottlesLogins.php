@@ -62,7 +62,9 @@ trait ThrottlesLogins
 
     protected function throttleUsernameField(): string
     {
-        return 'email';
+        // the login form posts "user"; keying on a field it never sends made the
+        // limiter per-address only, with no per-account lockout at all
+        return 'user';
     }
 
     protected function maxLoginAttempts(): int
