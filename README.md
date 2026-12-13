@@ -1,92 +1,136 @@
 <p align="center">
-  <a href="https://pterodactyl.io">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
-      <img alt="Pterodactyl" src=".github/assets/logo-light.svg" height="72">
-    </picture>
-  </a>
+  <img src=".github/assets/logo-light.svg" alt="Jetavie" height="76">
 </p>
 
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/pterodactyl/panel/ci.yaml?label=Tests&style=for-the-badge&branch=1.0-develop)
-![Discord](https://img.shields.io/discord/122900397965705216?label=Discord&logo=Discord&logoColor=white&style=for-the-badge)
-![GitHub Releases](https://img.shields.io/github/downloads/pterodactyl/panel/latest/total?style=for-the-badge)
-![GitHub contributors](https://img.shields.io/github/contributors/pterodactyl/panel?style=for-the-badge)
+<h1 align="center">Jetavie Panel</h1>
 
-# Pterodactyl Panel
+<p align="center">
+  <strong>Game Server Management, Refined.</strong><br>
+  A security-conscious, self-hosted control panel for managing game servers.
+</p>
 
-Pterodactyl® is a free, open-source game server management panel built with PHP, React, and Go. Designed with security
-in mind, Pterodactyl runs all game servers in isolated Docker containers while exposing a beautiful and intuitive
-UI to end users.
+<p align="center">
+  <a href="https://github.com/Jetavie404/panel/actions"><img src="https://img.shields.io/github/actions/workflow/status/Jetavie404/panel/ci.yaml?branch=jetavie-panel%2Fcustom-development&label=CI&style=for-the-badge" alt="CI status"></a>
+  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT License"></a>
+  <a href="https://github.com/Jetavie404/panel"><img src="https://img.shields.io/github/stars/Jetavie404/panel?style=for-the-badge" alt="GitHub stars"></a>
+  <a href="https://github.com/Jetavie404/panel/commits/jetavie-panel/custom-development"><img src="https://img.shields.io/github/last-commit/Jetavie404/panel/jetavie-panel/custom-development?style=for-the-badge" alt="Last commit"></a>
+</p>
 
-Stop settling for less. Make game servers a first class citizen on your platform.
+---
 
-## Pterodactyl v2 Beta is Out!
+## About Jetavie
 
-Pterodactyl v2.0.0-beta.1 is now available! The next major version introduces a modernized tech stack, a redesigned admin area, and an extension SDK built into the panel. It remains 100% free and open source under the MIT license.
+**Jetavie Panel** is an actively developed fork of the Pterodactyl Panel. It builds on Pterodactyl's established server-management foundation while introducing its own interface direction, administrative tooling, and security-focused improvements.
 
-[![Watch: Introducing Pterodactyl v2](.github/assets/v2-video.jpg)](https://www.youtube.com/watch?v=1ER4kv0jVEU)
+The project aims to make game-server operations easier to understand and manage without sacrificing the reliability and isolation model that makes Pterodactyl useful.
 
-- [Get started with v2](https://docs.pterodactyl.io/v2/panel/getting-started)
-- [Upgrade from v1](https://docs.pterodactyl.io/v2/upgrading/upgrading-from-v1)
-- [Release notes](https://github.com/pterodactyl/panel/releases/tag/v2.0.0-beta.1)
+> Jetavie is under active development. Features, interfaces, and configuration may change between development builds. Do not assume that an experimental feature is production-ready.
 
-Development happens on the [`2.0-develop`](https://github.com/pterodactyl/panel/tree/2.0-develop) branch. The v2 branch is currently in beta, while `1.0-develop` remains the current stable release line.
+## Project direction
 
-![Image](https://cdn.pterodactyl.io/site-assets/pterodactyl_v1_demo.gif)
+- **Liquid Glass interface** — a cohesive, modern visual language with translucent surfaces, restrained blur, clear hierarchy, and responsive layouts.
+- **Security-first administration** — review and strengthen access control, authentication, API boundaries, and security event handling.
+- **Protection Center** — a central place to inspect available security events and protection configuration. Detection and mitigation capabilities are only considered active when their required integrations are implemented and verified.
+- **Operational clarity** — make server status, resource usage, console access, files, backups, and administration easier to work with.
+- **Upstream compatibility** — preserve the proven Pterodactyl architecture where possible and keep changes maintainable.
 
-## Documentation
+## Current technology
 
-* [Panel Documentation](https://docs.pterodactyl.io/v1/panel/getting-started)
-* [Wings Documentation](https://docs.pterodactyl.io/v1/wings/installing)
-* Or, get additional help [via Discord](https://discord.gg/pterodactyl)
+| Layer | Technology |
+| --- | --- |
+| Backend | PHP 8.2+ and Laravel 12 |
+| Frontend | React 16, TypeScript, Tailwind CSS |
+| Asset pipeline | Webpack 5 |
+| Database | MySQL / MariaDB through Laravel |
+| Cache and queues | Laravel-supported Redis / database drivers |
+| Game server runtime | Pterodactyl Wings |
+| Realtime console | WebSocket-based console integration |
 
-## Sponsors
+Exact requirements can change as the project evolves. Check the dependency manifests and installation documentation before deploying.
 
-I would like to extend my sincere thanks to the following sponsors for helping fund Pterodactyl's development.
-[Interested in becoming a sponsor?](https://github.com/sponsors/pterodactyl)
+## Feature overview
 
-| Company                                                                           | About                                                                                                                                                                                                                                           |
-|-----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [**Buildurly**](https://buildurly.com/)                                           | Buildurly is a hardware procurement company. They deliver tailored, enterprise-grade hardware solutions designed around your unique needs. From sourcing to delivery, Buildurly's white-glove service ensures a seamless, worry-free, professional experience.                                                                                                                                          |
-| [**Hosturly**](https://hosturly.com/)                                             | Hosturly is an enterprise hosting provider. They provide cost-effective, high-performance, and reliable services, including VPS, Web, Dedicated, and Colocation.                                                                                |
-| [**indifferent broccoli**](https://indifferentbroccoli.com/)                      | indifferent broccoli is a game server hosting and rental company. With them, you get top-notch computer power for your gaming sessions. They destroy lag, latency, and complexity--letting you focus on the fun stuff.                         |
-| [**Infraly, LLC**](https://infraly.co/)                                           | Infraly is an infrastructure company powering the next generation of online services. Through their brands, Infraly delivers cutting-edge solutions across multiple markets. Their vertically integrated approach provides unmatched performance, scalability, and reliability, giving our customers full control.                                                                                     |
-| [**MineStrator**](https://minestrator.com/)                                       | MineStrator is a game server hosting provider. Looking for the most high-end French hosting company for your Minecraft server? More than 24,000 members on our Discord trust us. Give us a try!                                                |
-| [**Physgun**](https://physgun.com/)                                               | Physgun is a game server hosting provider. Most providers rent rack space and rebrand a panel. At Physgun, they engineer the performance, write the features, and staff the support. Physgun truly is game hosting perfected!                   |
-| [**WISP**](https://wisp.gg/)                                                      | WISP is an industry-leading SaaS platform for game server management, designed for hosting companies, gaming organizations, and enthusiasts. WISP combines modern, intuitive interfaces with powerful tools, making server deployment and administration seamless, scalable, and efficient.                                                                                                                 |
+| Area | Current direction |
+| --- | --- |
+| Server management | Built on the existing Pterodactyl server lifecycle |
+| User and administrator access | Existing authentication with Jetavie access-control extensions |
+| Protection Center | Security event and settings foundation; integrations require further validation |
+| Liquid Glass | Progressive visual redesign; coverage is being expanded |
+| Wings integration | Uses the compatible Wings daemon; this repository is the Panel |
+| API | Existing Panel API with project-specific changes |
 
+This table describes project scope, not a certification that every feature is complete. See the code and release notes for the actual state of each capability.
 
-### Supported Games
+## Screenshots and previews
 
-Pterodactyl supports a wide variety of games by utilizing Docker containers to isolate each instance. This gives
-you the power to run game servers without bloating machines with a host of additional dependencies.
+Visual previews will be added here as the Liquid Glass redesign reaches stable milestones.
 
-Some of our core supported games include:
+## Requirements
 
-* Minecraft — including Paper, Sponge, Bungeecord, Waterfall, and more
-* Rust
-* Terraria
-* Teamspeak
-* Mumble
-* Team Fortress 2
-* Counter Strike: Global Offensive
-* Garry's Mod
-* ARK: Survival Evolved
+The exact production requirements depend on the selected deployment and supported Wings version. At a minimum, a deployment should use:
 
-In addition to our standard nest of supported games, our community is constantly pushing the limits of this software
-and there are plenty more games available provided by the community. Some of these games include:
+- A supported 64-bit Linux distribution.
+- PHP 8.2 or newer with the extensions required by the Panel.
+- Composer.
+- MySQL or MariaDB.
+- Redis where required by the selected queue/cache configuration.
+- A web server and a correctly configured HTTPS endpoint.
+- Node.js 22 or newer and Yarn Classic for frontend development/builds.
+- A compatible Pterodactyl Wings installation on each game-server node.
 
-* Factorio
-* San Andreas: MP
-* Pocketmine MP
-* Squad
-* Xonotic
-* Starmade
-* Discord ATLBot, and most other Node.js/Python discord bots
-* [and many more...](https://eggs.pterodactyl.io)
+Do not expose the Panel, database, Redis, or Wings API directly to untrusted networks. Follow the deployment and firewall guidance in the official Pterodactyl documentation when configuring the underlying infrastructure.
+
+## Getting started
+
+Jetavie is based on Pterodactyl and retains much of its installation model. For a production installation, use the upstream installation guide as the baseline and review Jetavie's changes before applying them:
+
+- [Panel installation documentation](https://pterodactyl.io/panel/1.0/getting_started.html)
+- [Wings installation documentation](https://pterodactyl.io/wings/1.0/installing.html)
+- [Jetavie build instructions](./BUILDING.md)
+
+Because this branch is under active development, a clean installation and an upgrade from an existing Pterodactyl instance should both be tested in a disposable environment before production use. Never run unreviewed migrations against a production database.
+
+## Development
+
+See [BUILDING.md](./BUILDING.md) for frontend dependencies, asset compilation, and local development commands.
+
+Before opening a contribution, read [CONTRIBUTING.md](./CONTRIBUTING.md). For security-sensitive findings, follow [SECURITY.md](./SECURITY.md).
+
+## Project structure
+
+A few important directories:
+
+- `app/` — Laravel application, controllers, middleware, services, and models.
+- `database/` — migrations, factories, and seeders.
+- `resources/` — Blade views, frontend source, styles, and translations.
+- `routes/` — web and API route definitions.
+- `public/` — public entry point and compiled assets.
+- `tests/` — automated backend and frontend tests.
+
+## Relationship with Pterodactyl
+
+Jetavie is a derivative project and is not the official Pterodactyl project. The Panel continues to rely on upstream Pterodactyl concepts and, unless explicitly replaced in a future release, the compatible Wings daemon.
+
+- Upstream project: [Pterodactyl Panel](https://github.com/pterodactyl/panel)
+- Upstream documentation: [Pterodactyl Documentation](https://pterodactyl.io)
+- Runtime daemon: [Pterodactyl Wings](https://github.com/pterodactyl/wings)
+
+Please retain applicable upstream copyright notices and license terms when redistributing this software.
+
+## Contributing
+
+Bug reports, fixes, documentation improvements, and carefully scoped features are welcome. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting changes.
+
+## Security
+
+Please do not publish exploitable vulnerability details in public issues. Read [SECURITY.md](./SECURITY.md) for responsible disclosure guidance.
 
 ## License
 
-Pterodactyl® Copyright © 2015 - 2022 Dane Everitt and contributors.
+Jetavie Panel is distributed under the MIT License. See [LICENSE.md](./LICENSE.md) and preserve all applicable third-party notices.
 
-Code released under the [MIT License](./LICENSE.md).
+---
+
+<p align="center">
+  Built for people who run game servers.
+</p>
