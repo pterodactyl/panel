@@ -6,6 +6,7 @@ import { getObjectKeys } from '@/lib/objects';
 import { onThemeChange } from '@/lib/theme';
 import { ConsoleSelectionAddon } from '@/components/server/console/ConsoleSelectionAddon';
 import { TerminalScrollStore } from '@/components/server/console/TerminalScrollStore';
+import { TouchGestureAddon } from '@/components/server/console/TouchGestureAddon';
 import { TouchScrollAddon } from '@/components/server/console/TouchScrollAddon';
 import { WebLinksAddon } from '@/components/server/console/WebLinksAddon';
 
@@ -371,6 +372,7 @@ const openTerminal = (
     }
 
     term.loadAddon(fit);
+    term.loadAddon(new TouchGestureAddon(term));
     term.loadAddon(new TouchScrollAddon(term));
     term.loadAddon(new WebLinksAddon(term, new OSC8LinkProvider(term)));
     term.loadAddon(new ConsoleSelectionAddon(term));
