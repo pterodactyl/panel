@@ -12,41 +12,40 @@ function uptimeTone(state: ServerRunState | null): UiTone {
     return state === 'offline' ? 'danger' : 'warning';
 }
 
+const stateLabels = {
+    offline: 'Offline',
+    starting: 'Starting',
+    running: 'Running',
+    stopping: 'Stopping',
+} satisfies Record<ServerRunState, string>;
+
 /** "1d 2h 3m", or "2h 3m 4s" under a day. */
-function UptimeDuration({ seconds }: { seconds: number }) {
-    const days = Math.floor(seconds / (24 * 60 * 60));
-    const hours = Math.floor((Math.floor(seconds) / 60 / 60) % 24);
-    const remainder = Math.floor(seconds - hours * 60 * 60);
-    const minutes = Math.floor((remainder / 60) % 60);
+function formatUptime(seconds: number): string {
+    const total = Math.floor(seconds);
+    const days = Math.floor(total / 86_400);
+    const hours = Math.floor((total % 86_400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
 
     if (days > 0) {
-        return (
-            <>
-                {days}d {hours}h {minutes}m
-            </>
-        );
+        return `${days}d ${hours}h ${minutes}m`;
     }
 
-    return (
-        <>
-            {hours}h {minutes}m {remainder % 60}s
-        </>
-    );
+    return `${hours}h ${minutes}m ${total % 60}s`;
 }
 
-function Uptime({ state, uptime }: { state: ServerRunState | null; uptime: number }) {
+function uptimeText(state: ServerRunState | null, uptime: number): string {
     if (state === null) {
-        return 'Offline';
+        return stateLabels.offline;
     }
 
-    if (uptime > 0) {
-        return <UptimeDuration seconds={uptime / 1000} />;
+    if (Number.isFinite(uptime) && uptime > 0) {
+        return formatUptime(uptime / 1000);
     }
 
-    return state.charAt(0).toUpperCase() + state.slice(1);
+    return stateLabels[state];
 }
 
-const limitText = (limit: string | null) => <>/ {limit || <>&infin;</>}</>;
+const limitText = (limit: string | null) => `/ ${limit || '\u221e'}`;
 
 const bytesLimit = (limit: number) => (limit ? bytesToString(limit) : null);
 
@@ -65,7 +64,7 @@ export default function Stats({ model, className }: ViewProps<'server.stats'>) {
             <Stat
                 icon={Clock}
                 label='Uptime'
-                value={<Uptime state={model.state} uptime={model.uptime} />}
+                value={uptimeText(model.state, model.uptime)}
                 tone={uptimeTone(model.state)}
                 className={tile}
             />

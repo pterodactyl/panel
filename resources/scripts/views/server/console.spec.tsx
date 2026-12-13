@@ -12,7 +12,7 @@ import {
     type TestServerOptions,
 } from '@/sdk/testing';
 import { clearThemeLayers, registerViewLayer } from '../registry';
-import { View } from '../View';
+import { View, ViewFixtureProvider } from '../View';
 import type { ServerGraphsModel, ServerStatsModel } from './console';
 import { featureViews } from './features';
 
@@ -171,6 +171,162 @@ describe('server.stats', () => {
             clearThemeLayers();
         }
     });
+
+    const mutateTextNodes = (root: HTMLElement, mode: 'wrap' | 'replace') => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const textNodes: Text[] = [];
+        let current = walker.nextNode();
+
+        while (current) {
+            if (current.textContent?.trim() && !current.parentElement?.closest('font')) {
+                textNodes.push(current as Text);
+            }
+
+            current = walker.nextNode();
+        }
+
+        for (const text of textNodes) {
+            const outer = document.createElement('font');
+            const inner = document.createElement('font');
+
+            text.parentNode?.insertBefore(outer, text);
+            outer.appendChild(inner);
+
+            if (mode === 'wrap') {
+                inner.appendChild(text);
+            } else {
+                inner.appendChild(document.createTextNode(`[translated] ${text.textContent}`));
+                text.remove();
+            }
+        }
+    };
+
+    const getUptimeTile = (container: HTMLElement) => {
+        const tiles = container.querySelectorAll<HTMLElement>('[data-ui="stat"][data-part="root"]');
+
+        return tiles[1]!;
+    };
+
+    it.each(['wrap', 'replace'] as const)(
+        'survives state and uptime changes when browser translation mutates text nodes (%s)',
+        async (mode) => {
+            await renderServer(
+                <div data-testid='stats-root'>
+                    <View name='server.stats' />
+                </div>
+            );
+
+            const container = screen.getByTestId('stats-root');
+            const uptimeTile = getUptimeTile(container);
+
+            // Initial state === null renders Offline; mutate before first websocket status.
+            expect(within(uptimeTile).getByText('Offline')).toBeVisible();
+            mutateTextNodes(container, mode);
+
+            await status('offline');
+
+            if (mode === 'wrap') {
+                expect(within(uptimeTile).getByText('Offline')).toBeVisible();
+                expect(screen.getAllByText('Offline')).toHaveLength(5);
+            } else {
+                // Uptime text stays 'Offline' (unchanged), while the other 4 tiles transition to 'Offline'.
+                expect(screen.getAllByText('Offline')).toHaveLength(4);
+            }
+
+            mutateTextNodes(container, mode);
+            await status('starting');
+            expect(within(uptimeTile).getByText('Starting')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await status('running');
+            expect(within(uptimeTile).getByText('Running')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await stats({ uptime: 500 });
+            expect(within(uptimeTile).getByText('0h 0m 0s')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await stats({ uptime: 3_723_000 });
+            expect(within(uptimeTile).getByText('1h 2m 3s')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await stats({ uptime: 86_399_999 });
+            expect(within(uptimeTile).getByText('23h 59m 59s')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await stats({ uptime: 93_784_000 });
+            expect(within(uptimeTile).getByText('1d 2h 3m')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await status('stopping');
+            await stats({ uptime: 0 });
+            expect(within(uptimeTile).getByText('Stopping')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await status('offline');
+            await stats({ uptime: 0 });
+            expect(screen.queryByText('1d 2h 3m')).not.toBeInTheDocument();
+            expect(within(uptimeTile).getByText('Offline')).toBeVisible();
+            expect(screen.getAllByText('Offline')).toHaveLength(5);
+            expect(screen.queryByText('/ 100%')).not.toBeInTheDocument();
+            expect(screen.getByText(mode === 'wrap' ? '/ 1 GiB' : '[translated] / 1 GiB')).toBeVisible();
+        }
+    );
+
+    it.each(['wrap', 'replace'] as const)(
+        'survives finite-to-unlimited limit updates when browser translation mutates text nodes (%s)',
+        async (mode) => {
+            host = createExtensionTestHost({ server: createTestServer() });
+            let rerender!: ReturnType<typeof render>['rerender'];
+
+            await act(async () => {
+                ({ rerender } = render(
+                    <div data-testid='stats-limits'>
+                        <ViewFixtureProvider fixtures={{ 'server.stats': 'running' }}>
+                            <View name='server.stats' />
+                        </ViewFixtureProvider>
+                    </div>,
+                    { wrapper: host!.Wrapper }
+                ));
+            });
+
+            const container = screen.getByTestId('stats-limits');
+
+            expect(screen.getByText('/ 100%')).toBeVisible();
+            expect(screen.getByText('/ 2 GiB')).toBeVisible();
+            expect(screen.getByText('/ 10 GiB')).toBeVisible();
+
+            mutateTextNodes(container, mode);
+            await act(async () => {
+                rerender(
+                    <div data-testid='stats-limits'>
+                        <ViewFixtureProvider fixtures={{ 'server.stats': 'unlimited' }}>
+                            <View name='server.stats' />
+                        </ViewFixtureProvider>
+                    </div>
+                );
+            });
+
+            expect(screen.queryByText('/ 100%')).not.toBeInTheDocument();
+            expect(screen.getAllByText('/ \u221e')).toHaveLength(3);
+
+            mutateTextNodes(container, mode);
+            await act(async () => {
+                rerender(
+                    <div data-testid='stats-limits'>
+                        <ViewFixtureProvider fixtures={{ 'server.stats': 'running' }}>
+                            <View name='server.stats' />
+                        </ViewFixtureProvider>
+                    </div>
+                );
+            });
+
+            expect(screen.queryByText('/ \u221e')).not.toBeInTheDocument();
+            expect(screen.getByText('/ 100%')).toBeVisible();
+            expect(screen.getByText('/ 2 GiB')).toBeVisible();
+            expect(screen.getByText('/ 10 GiB')).toBeVisible();
+        }
+    );
 });
 
 describe('server.graphs', () => {
