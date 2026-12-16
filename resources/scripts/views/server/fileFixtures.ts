@@ -125,6 +125,10 @@ export function createTestFileManager(options: Partial<FileManagerModel> = {}): 
         },
         uploads: [],
         resolve: (name) => `${directory}/${name}`.replace(/^\/+/, ''),
+        resolveDestination: (destination) =>
+            (destination.startsWith('/') ? destination : `${directory}/${destination}`)
+                .replace(/^\/+/, '')
+                .replace(/\/+$/, ''),
         slot: {
             server: createTestServer(),
             directory,
@@ -145,7 +149,7 @@ export function createTestFileManager(options: Partial<FileManagerModel> = {}): 
             remove: async () => {},
             copy: async () => {},
             archive: async () => {},
-            extract: async () => {},
+            extract: async () => ({ status: 'extracted' }),
             chmod: async () => {},
             download: async () => {},
             upload: async () => {},

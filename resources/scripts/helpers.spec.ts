@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { encodePathSegments, hashToPath, newDirectoryDisplayName, normalizeServerPath } from '@/helpers';
+import {
+    encodePathSegments,
+    hashToPath,
+    newDirectoryDisplayName,
+    normalizeServerPath,
+    resolveDestination,
+} from '@/helpers';
 
 describe('file manager paths', () => {
     it.each(['', '#', '/', '#/', '//'])('normalizes the root hash %j', (hash) => {
@@ -38,5 +44,25 @@ describe('new directory names', () => {
     it('normalizes a joined preview path without leading traversal', () => {
         expect(normalizeServerPath('/plugins/./config')).toBe('plugins/config');
         expect(normalizeServerPath('../../etc')).toBe('etc');
+    });
+});
+
+describe('extraction destinations', () => {
+    it('is the directory itself when blank', () => {
+        expect(resolveDestination('/', '')).toBe('');
+        expect(resolveDestination('/world', '')).toBe('world');
+        expect(resolveDestination('/world', '   ')).toBe('world');
+    });
+
+    it('is relative to the directory', () => {
+        expect(resolveDestination('/world', 'backup')).toBe('world/backup');
+        expect(resolveDestination('/', 'a/b/c')).toBe('a/b/c');
+        expect(resolveDestination('/a/b', '../c')).toBe('a/c');
+        expect(resolveDestination('/world', './backup/')).toBe('world/backup');
+    });
+
+    it('is relative to the server root when it starts with a slash', () => {
+        expect(resolveDestination('/world', '/store/something')).toBe('store/something');
+        expect(resolveDestination('/world', '/')).toBe('');
     });
 });

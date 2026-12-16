@@ -29,6 +29,9 @@ class DecompressFilesRequest extends ClientApiRequest
         return [
             'root' => ['sometimes', 'nullable', 'string', 'max:2048'],
             'file' => ['required', 'string', 'max:2048'],
+            // Where to extract to. Sending this or "overwrite" asks Wings not to replace files that exist.
+            'destination' => ['sometimes', 'nullable', 'string', 'max:2048'],
+            'overwrite' => ['sometimes', 'boolean'],
         ];
     }
 }

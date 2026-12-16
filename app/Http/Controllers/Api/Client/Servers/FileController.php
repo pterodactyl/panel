@@ -28,6 +28,7 @@ use Pterodactyl\Contracts\Files\WritesFileContents;
 use Pterodactyl\Enum\JwtScope;
 use Pterodactyl\Enum\Permissions;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Exceptions\Http\Server\ArchiveExtractionConflictException;
 use Pterodactyl\Extensions\Scribe\Attributes\ResponseField;
 use Pterodactyl\Facades\Activity;
 use Pterodactyl\Http\Controllers\Api\Client\ClientApiController;
@@ -96,6 +97,21 @@ class FileController extends ClientApiController
         'object' => 'signed_url',
         'attributes' => [
             'url' => 'https://node.example.test/download/file?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.example.signature',
+        ],
+    ];
+
+    private const array EXTRACTION_CONFLICT_ERROR = [
+        'errors' => [
+            [
+                'code' => 'ArchiveExtractionConflictException',
+                'status' => '409',
+                'detail' => 'Extracting this archive would overwrite files that already exist.',
+                'meta' => [
+                    'conflicts' => ['world/level.dat', 'world/region/r.0.0.mca'],
+                    'total' => 2,
+                    'blocking' => false,
+                ],
+            ],
         ],
     ];
 
@@ -264,13 +280,21 @@ class FileController extends ClientApiController
 
     /**
      * @throws DaemonConnectionException
+     * @throws ArchiveExtractionConflictException
      */
-    #[Endpoint('Decompress file', 'Extracts an archive in a server directory.')]
+    #[Endpoint('Decompress file', 'Extracts an archive in a server directory. Without a destination or overwrite option the files are extracted next to the archive and replace files that exist. With either, they are extracted into the destination (relative to the directory, or to the server root when it starts with a slash), which is created if needed, and files that exist are only replaced when overwrite is true. Anything that would be replaced is listed under meta of the 409 error, and nothing is extracted.')]
     #[ScribeResponse(status: 204, description: 'Archive extracted.')]
+    #[ScribeResponse(self::EXTRACTION_CONFLICT_ERROR, status: 409, description: 'Extracting would replace files that already exist, or needs a file where there is a directory. Nothing was extracted.')]
     #[ScribeResponse(self::DAEMON_ERROR, status: 502, description: 'Wings could not extract the archive.')]
     public function decompress(DecompressFilesRequest $request, DecompressesFiles $operation, Server $server): JsonResponse
     {
-        $operation->decompress($server, $this->path($request, 'root'), $request->string('file')->toString());
+        $operation->decompress(
+            $server,
+            $this->path($request, 'root'),
+            $request->string('file')->toString(),
+            $this->path($request, 'destination'),
+            $request->has('overwrite') ? $request->boolean('overwrite') : null,
+        );
 
         return new JsonResponse([], JsonResponse::HTTP_NO_CONTENT);
     }

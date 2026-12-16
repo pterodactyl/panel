@@ -3253,6 +3253,14 @@ export type ClientDecompressFileRequest = {
      * The file path. Must not be greater than 2048 characters.
      */
     file: string;
+    /**
+     * The destination. Must not be greater than 2048 characters.
+     */
+    destination?: string | null;
+    /**
+     * The overwrite.
+     */
+    overwrite?: boolean;
 };
 export type ClientDeleteFilesRequest = {
     /**
@@ -12779,6 +12787,10 @@ export type ClientDecompressFileErrors = {
      * The requested resource could not be found.
      */
     404: ErrorEnvelope;
+    /**
+     * Extracting would replace files that already exist, or needs a file where there is a directory. Nothing was extracted.
+     */
+    409: ErrorEnvelope;
     /**
      * The submitted data is invalid.
      */

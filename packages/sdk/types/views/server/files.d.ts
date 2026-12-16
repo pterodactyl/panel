@@ -102,6 +102,36 @@ export interface FileUpload {
  * apart. Pass the drop from inside the drop handler: the browser empties it once the handler returns.
  */
 export type UploadSource = readonly File[] | DataTransfer;
+/** Where an archive is extracted to, and what may happen to files that are already there. */
+export interface FileExtractOptions {
+    /**
+     * The directory to extract into, which is created if it does not exist. It is relative to the current
+     * directory, unless it starts with a slash, in which case it is relative to the server root. Without one the
+     * archive is extracted into the current directory.
+     */
+    readonly destination?: string;
+    /**
+     * Whether files that already exist may be replaced. Giving a destination or this option makes extract() leave
+     * them alone and report a conflict instead; extract() without options replaces them.
+     */
+    readonly overwrite?: boolean;
+}
+/** Why nothing was extracted: the archive would have run into what is in the destination. */
+export interface FileExtractConflict {
+    /** Paths relative to the destination. There can be more conflicts than paths. */
+    readonly paths: readonly string[];
+    /** How many entries of the archive conflict. */
+    readonly total: number;
+    /** The archive needs a file where there is a directory, or the reverse, which overwriting does not resolve. */
+    readonly blocking: boolean;
+}
+/** What extract() resolved with. A conflict is asked about rather than rejected, so no toast has been shown. */
+export type FileExtractResult = {
+    readonly status: 'extracted';
+} | {
+    readonly status: 'conflict';
+    readonly conflict: FileExtractConflict;
+};
 /** Names are entries of the current directory. Core has already shown a toast for a rejection. */
 export interface FileManagerActions {
     /** Enter a directory or open a text file in the editor. */
@@ -125,7 +155,11 @@ export interface FileManagerActions {
     readonly copy: (name: string) => Promise<void>;
     /** Compress the names into one archive, dropping them from the selection. */
     readonly archive: (names: readonly string[]) => Promise<void>;
-    readonly extract: (name: string) => Promise<void>;
+    /**
+     * Extract an archive. With a destination or the overwrite option, files that exist are kept and the result
+     * is a conflict that lists them, unless overwrite is true.
+     */
+    readonly extract: (name: string, options?: FileExtractOptions) => Promise<FileExtractResult>;
     /** Change modes; clears the selection. */
     readonly chmod: (files: readonly {
         readonly file: string;
@@ -158,6 +192,8 @@ export interface FileManagerModel {
     readonly uploads: readonly FileUpload[];
     /** A name relative to the current directory as the path it resolves to below /home/container/. */
     readonly resolve: (name: string) => string;
+    /** An extract() destination as the path it resolves to below /home/container/; blank is the current directory. */
+    readonly resolveDestination: (destination: string) => string;
     readonly actions: FileManagerActions;
     /** What the toolbar, row and selection slots receive. */
     readonly slot: FileManagerSlotData;

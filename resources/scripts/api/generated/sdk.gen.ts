@@ -2983,7 +2983,7 @@ export const clientCompressFiles = <ThrowOnError extends boolean = true>(options
 /**
  * Decompress file
  *
- * Extracts an archive in a server directory.
+ * Extracts an archive in a server directory. Without a destination or overwrite option the files are extracted next to the archive and replace files that exist. With either, they are extracted into the destination (relative to the directory, or to the server root when it starts with a slash), which is created if needed, and files that exist are only replaced when overwrite is true. Anything that would be replaced is listed under meta of the 409 error, and nothing is extracted.
  */
 export const clientDecompressFile = <ThrowOnError extends boolean = true>(options: Options<ClientDecompressFileData, ThrowOnError>): RequestResult<ClientDecompressFileResponses, ClientDecompressFileErrors, ThrowOnError> => (options.client ?? client).post<ClientDecompressFileResponses, ClientDecompressFileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

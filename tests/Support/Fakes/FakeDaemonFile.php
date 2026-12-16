@@ -156,6 +156,24 @@ class FakeDaemonFile extends FakeDaemonHttpClient
         }
     }
 
+    public function assertFileExtracted(?string $root = null, ?string $file = null, ?string $destination = null, ?bool $overwrite = null): void
+    {
+        $calls = $this->callsFor('extractFile');
+
+        Assert::assertNotEmpty($calls, 'Expected daemon file to have been extracted.');
+
+        foreach ($calls as $call) {
+            if (($root === null || ($call['root'] ?? null) === $root)
+                && ($file === null || ($call['file'] ?? null) === $file)
+                && ($destination === null || ($call['destination'] ?? null) === $destination)
+                && ($overwrite === null || ($call['overwrite'] ?? null) === $overwrite)) {
+                return;
+            }
+        }
+
+        Assert::fail('Expected daemon file to have been extracted with the given arguments.');
+    }
+
     /**
      * @param  array<int, array<string, mixed>>  $files
      */
@@ -204,6 +222,7 @@ class FakeDaemonFile extends FakeDaemonHttpClient
             ['POST', 'delete'] => 'deleteFiles',
             ['POST', 'compress'] => 'compressFiles',
             ['POST', 'decompress'] => 'decompressFile',
+            ['POST', 'extract'] => 'extractFile',
             ['POST', 'chmod'] => 'chmodFiles',
             ['POST', 'pull'] => 'pull',
             default => null,
@@ -222,6 +241,8 @@ class FakeDaemonFile extends FakeDaemonHttpClient
             'location' => ($request->data()['location'] ?? null),
             'name' => ($request->data()['name'] ?? null),
             'url' => ($request->data()['url'] ?? null),
+            'destination' => ($request->data()['destination'] ?? null),
+            'overwrite' => ($request->data()['overwrite'] ?? null),
         ]);
 
         if ($method === 'getDirectory' && $this->directoryMissing) {
