@@ -90,6 +90,14 @@ class AppSettingsCommand extends Command
             'Application URL',
             $this->configured('app.url', 'https://example.com')
         ));
+
+        $scheme = mb_strtolower((string) parse_url((string) $url, PHP_URL_SCHEME));
+        if (! in_array($scheme, ['http', 'https'], true) || empty(parse_url((string) $url, PHP_URL_HOST))) {
+            $this->output->error('The application URL must begin with https:// or http://.');
+
+            return 1;
+        }
+
         $this->variables['APP_URL'] = $url;
 
         $this->output->comment("The timezone should match one of PHP's supported timezones. If you are unsure, please reference https://php.net/manual/en/timezones.php.");
