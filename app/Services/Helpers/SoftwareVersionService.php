@@ -12,7 +12,7 @@ class SoftwareVersionService
 {
     public const VERSION_CACHE_KEY = 'pterodactyl:versioning_data';
 
-    private static array $result;
+    private ?array $result = null;
 
     /**
      * SoftwareVersionService constructor.
@@ -21,7 +21,6 @@ class SoftwareVersionService
         protected CacheRepository $cache,
         protected Client $client,
     ) {
-        self::$result = $this->cacheVersionData();
     }
 
     /**
@@ -29,7 +28,7 @@ class SoftwareVersionService
      */
     public function getPanel(): string
     {
-        return Arr::get(self::$result, 'panel') ?? 'error';
+        return Arr::get($this->versionData(), 'panel') ?? 'error';
     }
 
     /**
@@ -37,7 +36,7 @@ class SoftwareVersionService
      */
     public function getDaemon(): string
     {
-        return Arr::get(self::$result, 'wings') ?? 'error';
+        return Arr::get($this->versionData(), 'wings') ?? 'error';
     }
 
     /**
@@ -45,7 +44,7 @@ class SoftwareVersionService
      */
     public function getDiscord(): string
     {
-        return Arr::get(self::$result, 'discord') ?? 'https://pterodactyl.io/discord';
+        return Arr::get($this->versionData(), 'discord') ?? 'https://pterodactyl.io/discord';
     }
 
     /**
@@ -53,7 +52,7 @@ class SoftwareVersionService
      */
     public function getDonations(): string
     {
-        return Arr::get(self::$result, 'donations') ?? 'https://github.com/sponsors/matthewpi';
+        return Arr::get($this->versionData(), 'donations') ?? 'https://github.com/sponsors/matthewpi';
     }
 
     /**
@@ -81,13 +80,26 @@ class SoftwareVersionService
     }
 
     /**
+     * Fetch the version data, deferring the (potentially slow) CDN request until it is actually needed.
+     */
+    protected function versionData(): array
+    {
+        $this->result ??= $this->cacheVersionData();
+
+        return $this->result;
+    }
+
+    /**
      * Keeps the versioning cache up-to-date with the latest results from the CDN.
      */
     protected function cacheVersionData(): array
     {
         return $this->cache->remember(self::VERSION_CACHE_KEY, CarbonImmutable::now()->addMinutes(config('pterodactyl.cdn.cache_time', 60)), function () {
             try {
-                $response = $this->client->request('GET', config('pterodactyl.cdn.url'));
+                $response = $this->client->request('GET', config('pterodactyl.cdn.url'), [
+                    'timeout' => 5,
+                    'connect_timeout' => 2,
+                ]);
 
                 if ($response->getStatusCode() === 200) {
                     return json_decode($response->getBody(), true);
