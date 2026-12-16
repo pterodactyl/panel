@@ -13,6 +13,7 @@ import { WithClassname } from '@/components/types';
 import Portal from '@/components/elements/Portal';
 import { CloudUploadIcon } from '@heroicons/react/outline';
 import { useSignal } from '@preact/signals-react';
+import { mbToBytes } from '@/lib/formatters';
 
 function isFileOrDirectory(event: DragEvent): boolean {
     if (!event.dataTransfer?.types) {
@@ -32,6 +33,7 @@ export default ({ className }: WithClassname) => {
     const { addError, clearAndAddHttpError } = useFlashKey('files');
 
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
+    const uploadSize = ServerContext.useStoreState((state) => state.server.data!.uploadSize);
     const directory = ServerContext.useStoreState((state) => state.files.directory);
     const { clearFileUploads, removeFileUpload, pushFileUpload, setUploadProgress } = ServerContext.useStoreActions(
         (actions) => actions.files
@@ -66,6 +68,17 @@ export default ({ className }: WithClassname) => {
         const list = Array.from(files);
         if (list.some((file) => !file.type && (!file.size || file.size === 4096))) {
             return addError('Folder uploads are not supported.', 'Error');
+        }
+
+        // Wings rejects these once they are fully uploaded, so refuse them before sending anything.
+        const oversized = list.filter((file) => file.size > mbToBytes(uploadSize));
+        if (oversized.length > 0) {
+            return addError(
+                oversized.length === 1
+                    ? `${oversized[0].name} is larger than the ${uploadSize} MiB upload limit.`
+                    : `${oversized.length} files are larger than the ${uploadSize} MiB upload limit.`,
+                'Error'
+            );
         }
 
         const uploads = list.map((file) => {
