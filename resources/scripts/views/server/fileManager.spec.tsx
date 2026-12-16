@@ -18,7 +18,7 @@ let portal: HTMLElement;
 let requests: { path: string; body: unknown }[];
 let originalAdapter: typeof http.defaults.adapter;
 
-const entry = (name: string, mimetype: string, isFile = true) => ({
+const entry = (name: string, mimetype: string, isFile = true, modifiedAt = '2026-01-01T12:00:00Z') => ({
     object: 'file_object',
     attributes: {
         name,
@@ -28,8 +28,8 @@ const entry = (name: string, mimetype: string, isFile = true) => ({
         is_file: isFile,
         is_symlink: false,
         mimetype,
-        created_at: '2026-01-01T12:00:00Z',
-        modified_at: '2026-01-01T12:00:00Z',
+        created_at: modifiedAt,
+        modified_at: modifiedAt,
     },
 });
 const listings = new Map([
@@ -44,8 +44,18 @@ const manyNames = Array.from({ length: 252 }, (_, index) => `f${String(index).pa
 
 listings.set(
     '/many',
-    manyNames.map((name) => entry(name, 'text/plain'))
+    [...manyNames].reverse().map((name) => entry(name, 'text/plain'))
 );
+const logNames = Array.from({ length: 12 }, (_, index) => `log-${String(index).padStart(2, '0')}.gz`);
+
+listings.set('/logs', [
+    ...logNames.map((name, index) =>
+        entry(name, 'application/gzip', true, `2026-01-${String(index + 1).padStart(2, '0')}T12:00:00Z`)
+    ),
+    entry('a-latest.log', 'text/plain', true, '2026-02-01T12:00:00Z'),
+    entry('unreadable-date.log', 'text/plain', true, 'not a date'),
+    entry('archive', 'inode/directory', false, '2025-01-01T12:00:00Z'),
+]);
 
 beforeEach(async () => {
     vi.resetModules();
@@ -111,9 +121,13 @@ function Custom({ model }: ViewProps<'server.files.manager'>) {
                     permissions,
                 })}
             </output>
+            <p data-testid='pagination'>{JSON.stringify({ ...model.pagination, truncated: model.truncated })}</p>
+            <button onClick={() => actions.setPage(model.pagination.currentPage + 1)}>Next page</button>
+            <button onClick={() => actions.setPage(99)}>Far page</button>
             <button onClick={() => actions.select(['b.txt', 'missing'])}>Select</button>
             <button onClick={() => run(actions.open('plugins'))}>Open plugins</button>
             <button onClick={() => run(actions.navigate('..'))}>Up</button>
+            <button onClick={() => run(actions.navigate('/many'))}>Open many</button>
             <button onClick={() => run(actions.remove(['b.txt']))}>Remove</button>
             <button onClick={() => actions.select([...manyNames, 'a.zip', 'b.txt'])}>Select all</button>
             <button onClick={() => run(actions.refresh())}>Refresh</button>
@@ -123,15 +137,29 @@ function Custom({ model }: ViewProps<'server.files.manager'>) {
     );
 }
 
-function open(permissions?: string[], directory = '/config') {
+function open(
+    permissions?: string[],
+    directory = '/config',
+    options: { fileManagerPaginated?: boolean; fileManagerPageSize?: number; page?: number } = {}
+) {
     host = testing.createExtensionTestHost({
         server: testing.createTestServer(permissions ? { owner: false, permissions } : {}),
-        path: `/server/test-server/files#${directory}`,
+        path: `/server/test-server/files${options.page ? `?page=${options.page}` : ''}#${directory}`,
+        siteSettings: {
+            name: 'Test panel',
+            logo: null,
+            locale: 'en',
+            userAvatarsEnabled: false,
+            fileManagerPaginated: options.fileManagerPaginated ?? true,
+            fileManagerPageSize: options.fileManagerPageSize ?? 250,
+            recaptcha: { enabled: false, siteKey: '' },
+        },
     });
     render(<View name='page.server.files' />, { wrapper: host.Wrapper });
 }
 
 const state = () => JSON.parse(screen.getByRole('status').textContent ?? '{}');
+const pagination = () => JSON.parse(screen.getByTestId('pagination').textContent ?? '{}');
 const deletes = () => requests.filter((request) => request.path.endsWith('/files/delete'));
 const checkboxOf = (name: string) => screen.findByRole('checkbox', { name: `Select ${name}` });
 
@@ -239,6 +267,119 @@ it('selects only the listed rows of a truncated directory', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
 
     expect(state().selection).toEqual(manyNames.slice(0, 250));
+});
+
+it('sorts the whole directory before paging it, and clears the selection on another page', async () => {
+    override('server.files.manager', Custom);
+    open(undefined, '/many');
+
+    await waitFor(() => expect(state().loading).toBe(false));
+    expect(state().entries).toEqual(manyNames.slice(0, 250).map((name) => `file:/many/${name}`));
+    expect(pagination()).toEqual({
+        total: 252,
+        count: 250,
+        perPage: 250,
+        currentPage: 1,
+        totalPages: 2,
+        truncated: true,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(state().selection).toHaveLength(250);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+    await waitFor(() => expect(state().entries).toEqual(['file:/many/f250.txt', 'file:/many/f251.txt']));
+    expect(pagination()).toMatchObject({ count: 2, currentPage: 2 });
+    expect(host!.location().search).toEqual({ page: 2 });
+    expect(state().selection).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(state().selection).toEqual(['f250.txt', 'f251.txt']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Far page' }));
+    expect(pagination()).toMatchObject({ currentPage: 2 });
+    expect(state().selection).toEqual(['f250.txt', 'f251.txt']);
+});
+
+it('reads the page from the URL and opens another directory on its first page', async () => {
+    override('server.files.manager', Custom);
+    open(undefined, '/many', { page: 2 });
+
+    await waitFor(() => expect(state().entries).toEqual(['file:/many/f250.txt', 'file:/many/f251.txt']));
+    expect(pagination()).toMatchObject({ currentPage: 2 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Up' }));
+    await waitFor(() => expect(state().directory).toBe('/'));
+    expect(host!.location().search).toEqual({});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open many' }));
+    await waitFor(() => expect(state().directory).toBe('/many'));
+    await waitFor(() => expect(state().entries[0]).toBe('file:/many/f000.txt'));
+    expect(pagination()).toMatchObject({ currentPage: 1 });
+});
+
+it('shows the last page for a page past the end of the URL', async () => {
+    override('server.files.manager', Custom);
+    open(undefined, '/many', { page: 50 });
+
+    await waitFor(() => expect(state().loading).toBe(false));
+    expect(pagination()).toMatchObject({ currentPage: 2, totalPages: 2 });
+});
+
+it('uses the configured page size', async () => {
+    override('server.files.manager', Custom);
+    open(undefined, '/many', { fileManagerPageSize: 100 });
+
+    await waitFor(() => expect(state().loading).toBe(false));
+    expect(state().entries).toHaveLength(100);
+    expect(pagination()).toMatchObject({ total: 252, perPage: 100, totalPages: 3 });
+});
+
+it('lists the most recently modified entries by name when paging is off', async () => {
+    override('server.files.manager', Custom);
+    open(undefined, '/logs', { fileManagerPaginated: false, fileManagerPageSize: 6 });
+
+    await waitFor(() => expect(state().loading).toBe(false));
+    expect(state().entries).toEqual([
+        'directory:/logs/archive',
+        'file:/logs/a-latest.log',
+        'archive:/logs/log-08.gz',
+        'archive:/logs/log-09.gz',
+        'archive:/logs/log-10.gz',
+        'archive:/logs/log-11.gz',
+    ]);
+    expect(pagination()).toEqual({
+        total: 15,
+        count: 6,
+        perPage: 6,
+        currentPage: 1,
+        totalPages: 1,
+        truncated: true,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(state().selection).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(pagination()).toMatchObject({ currentPage: 1 });
+});
+
+it('pages the native list and warns when paging is off', async () => {
+    open(undefined, '/many', { fileManagerPageSize: 100 });
+
+    expect(await screen.findByText(/^Showing/)).toHaveTextContent('Showing 1 to 100 of 252 results.');
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(await screen.findByRole('link', { name: 'f100.txt' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'f000.txt' })).not.toBeInTheDocument();
+
+    cleanup();
+    host?.dispose();
+    open(undefined, '/logs', { fileManagerPaginated: false, fileManagerPageSize: 6 });
+
+    expect(
+        await screen.findByText(
+            'This directory is too large to display in the browser, showing only the 6 most recently modified of its 15 items.'
+        )
+    ).toBeVisible();
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
 });
 
 it('drops files that leave the listing from the selection', async () => {

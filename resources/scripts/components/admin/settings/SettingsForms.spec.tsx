@@ -84,6 +84,31 @@ describe('mail settings', () => {
     });
 });
 
+describe('advanced settings', () => {
+    it('submits the file manager settings', async () => {
+        const user = userEvent.setup();
+
+        render(
+            <AdvancedSettingsForm
+                settings={{ ...settings, meta: { ...settings.meta, load_environment_only: false } }}
+            />
+        );
+
+        const pageSize = screen.getByLabelText('Files Per Page');
+
+        await user.clear(pageSize);
+        await user.type(pageSize, '600');
+        await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+        expect(mutations.advanced).toHaveBeenCalledWith({
+            body: expect.objectContaining({
+                'pterodactyl:files:list_pagination': 'true',
+                'pterodactyl:files:list_page_size': 600,
+            }),
+        });
+    });
+});
+
 describe.each(forms)('$name settings', ({ Component, mutation }) => {
     it('disables every setting and ignores native submissions in environment-only mode', async () => {
         const { container } = render(<Component settings={settings} />);

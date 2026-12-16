@@ -32,19 +32,26 @@ test('stored numbers take the integer type of the configuration they replace', f
         'pterodactyl:auth:2fa_required' => '2',
         'pterodactyl:guzzle:timeout' => '30',
         'pterodactyl:guzzle:connect_timeout' => '10',
+        'pterodactyl:files:list_page_size' => '500',
     ]);
 
     expect(config('mail.mailers.smtp.port'))->toBe(587)
         ->and(config('pterodactyl.auth.2fa_required'))->toBe(2)
         ->and(config('pterodactyl.guzzle.timeout'))->toBe(30)
-        ->and(config('pterodactyl.guzzle.connect_timeout'))->toBe(10);
+        ->and(config('pterodactyl.guzzle.connect_timeout'))->toBe(10)
+        ->and(config('pterodactyl.files.list_page_size'))->toBe(500);
 });
 
 test('stored booleans take the boolean type of the configuration they replace', function (string $stored, bool $expected) {
-    bootSettings(['recaptcha:enabled' => $stored, 'pterodactyl:client_features:allocations:enabled' => $stored]);
+    bootSettings([
+        'recaptcha:enabled' => $stored,
+        'pterodactyl:client_features:allocations:enabled' => $stored,
+        'pterodactyl:files:list_pagination' => $stored,
+    ]);
 
     expect(config('recaptcha.enabled'))->toBe($expected)
-        ->and(config('pterodactyl.client_features.allocations.enabled'))->toBe($expected);
+        ->and(config('pterodactyl.client_features.allocations.enabled'))->toBe($expected)
+        ->and(config('pterodactyl.files.list_pagination'))->toBe($expected);
 })->with([['true', true], ['1', true], ['false', false], ['0', false]]);
 
 test('stored values for keys without a typed default are kept as stored', function () {

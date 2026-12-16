@@ -19,7 +19,7 @@ dataset('settingsEndpointsDataProvider', function () {
 test('get settings', function () {
     $response = $this->getJson(route('api.admin.settings'));
     $response->assertStatus(Response::HTTP_OK);
-    $response->assertJsonStructure(['general' => ['app:name', 'pterodactyl:auth:2fa_required', 'pterodactyl:client_features:avatars:enabled', 'app:locale'], 'mail' => ['mail:mailers:smtp:host', 'mail:mailers:smtp:port', 'mail:mailers:smtp:encryption', 'mail:mailers:smtp:username', 'mail:from:address', 'mail:from:name'], 'advanced' => ['recaptcha:enabled', 'recaptcha:secret_key', 'recaptcha:website_key', 'pterodactyl:guzzle:timeout', 'pterodactyl:guzzle:connect_timeout', 'pterodactyl:client_features:allocations:enabled'], 'meta' => ['load_environment_only', 'show_recaptcha_warning']]);
+    $response->assertJsonStructure(['general' => ['app:name', 'pterodactyl:auth:2fa_required', 'pterodactyl:client_features:avatars:enabled', 'app:locale'], 'mail' => ['mail:mailers:smtp:host', 'mail:mailers:smtp:port', 'mail:mailers:smtp:encryption', 'mail:mailers:smtp:username', 'mail:from:address', 'mail:from:name'], 'advanced' => ['recaptcha:enabled', 'recaptcha:secret_key', 'recaptcha:website_key', 'pterodactyl:guzzle:timeout', 'pterodactyl:guzzle:connect_timeout', 'pterodactyl:client_features:allocations:enabled', 'pterodactyl:files:list_pagination', 'pterodactyl:files:list_page_size'], 'meta' => ['load_environment_only', 'show_recaptcha_warning']]);
     // The SMTP password must always be redacted to an empty string.
     $response->assertJsonPath('mail.mail:mailers:smtp:password', '');
 });
@@ -70,7 +70,24 @@ test('update advanced', function () {
     $this->assertDatabaseHas('settings', ['key' => 'settings::recaptcha:secret_key', 'value' => 'secret-key']);
     expect(Setting::fetch('settings::recaptcha:secret_key'))->toBe('secret-key');
     expect((string) Setting::fetch('settings::pterodactyl:client_features:allocations:range_start'))->toBe('5000');
+    expect(Setting::fetch('settings::pterodactyl:files:list_pagination'))->toBe('false');
+    expect((string) Setting::fetch('settings::pterodactyl:files:list_page_size'))->toBe('500');
 });
+test('update advanced keeps the file manager settings when they are left out', function () {
+    Setting::put('settings::pterodactyl:files:list_pagination', 'false');
+    Setting::put('settings::pterodactyl:files:list_page_size', '750');
+    $payload = validAdvancedPayload();
+    unset($payload['pterodactyl:files:list_pagination'], $payload['pterodactyl:files:list_page_size']);
+    $response = $this->putJson(route('api.admin.settings.advanced'), $payload);
+    $response->assertStatus(Response::HTTP_NO_CONTENT);
+    expect(Setting::fetch('settings::pterodactyl:files:list_pagination'))->toBe('false');
+    expect((string) Setting::fetch('settings::pterodactyl:files:list_page_size'))->toBe('750');
+});
+test('update advanced refuses a file manager page size out of bounds', function (mixed $size) {
+    $response = $this->putJson(route('api.admin.settings.advanced'), array_merge(validAdvancedPayload(), ['pterodactyl:files:list_page_size' => $size]));
+    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
+    expect(collect($response->json('errors'))->firstWhere('meta.source_field', 'pterodactyl:files:list_page_size'))->not->toBeNull();
+})->with([[9], [1001], ['many'], [null]]);
 test('update advanced keeps recaptcha secret key when blank', function () {
     Setting::put('settings::recaptcha:secret_key', 'existing-secret-key');
     $response = $this->putJson(route('api.admin.settings.advanced'), array_merge(validAdvancedPayload(), ['recaptcha:secret_key' => '']));
@@ -105,5 +122,5 @@ function validMailPayload(): array
 /** Return a valid payload for updating the advanced Panel settings. */
 function validAdvancedPayload(): array
 {
-    return ['recaptcha:enabled' => 'true', 'recaptcha:secret_key' => 'secret-key', 'recaptcha:website_key' => 'website-key', 'pterodactyl:guzzle:timeout' => 15, 'pterodactyl:guzzle:connect_timeout' => 5, 'pterodactyl:client_features:allocations:enabled' => 'true', 'pterodactyl:client_features:allocations:range_start' => 5000, 'pterodactyl:client_features:allocations:range_end' => 6000];
+    return ['recaptcha:enabled' => 'true', 'recaptcha:secret_key' => 'secret-key', 'recaptcha:website_key' => 'website-key', 'pterodactyl:guzzle:timeout' => 15, 'pterodactyl:guzzle:connect_timeout' => 5, 'pterodactyl:client_features:allocations:enabled' => 'true', 'pterodactyl:client_features:allocations:range_start' => 5000, 'pterodactyl:client_features:allocations:range_end' => 6000, 'pterodactyl:files:list_pagination' => 'false', 'pterodactyl:files:list_page_size' => 500];
 }
