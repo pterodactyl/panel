@@ -271,6 +271,7 @@ const serverChildren = [
         getParentRoute: () => serverRoute,
         path: 'files',
         staticData: { nav: { label: 'Files', permission: 'file.*', hash: '/', icon: 'folder' } },
+        validateSearch: parsePageSearch,
         beforeLoad: requireServerPermission('file.*'),
         component: pageRoute('page.server.files', 'file.*'),
     }),

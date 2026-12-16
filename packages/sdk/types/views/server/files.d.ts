@@ -111,6 +111,8 @@ export interface FileManagerActions {
     /** Open the editor for a new file in the current directory. */
     readonly newFile: () => Promise<void>;
     readonly select: (names: readonly string[]) => void;
+    /** Show another page, from 1 to `pagination.totalPages`; clears the selection. */
+    readonly setPage: (page: number) => void;
     readonly refresh: () => Promise<void>;
     readonly createDirectory: (name: string) => Promise<void>;
     /** Rename in place, or move by giving a path relative to the current directory; clears the selection. */
@@ -138,15 +140,23 @@ export interface FileManagerActions {
     /** Cancel every upload in progress. */
     readonly clearUploads: () => void;
 }
-/** Core queries the directory, owns the selection, and runs every mutation and navigation. */
+export interface FileManagerPagination {
+    readonly total: number;
+    readonly count: number;
+    readonly perPage: number;
+    readonly currentPage: number;
+    readonly totalPages: number;
+}
+/** Core queries the directory, owns the selection and the page shown, and runs every mutation and navigation. */
 export interface FileManagerModel {
     readonly directory: string;
     /** "container" (the server's root), then each directory down to the current one. */
     readonly breadcrumbs: readonly FileBreadcrumb[];
-    /** Directories first, then files, by name; at most 250 entries. */
+    /** Directories first, then files, by name; without paging, shows the most recently modified entries. */
     readonly entries: readonly FileManagerEntry[];
     /** The directory holds more entries than the panel lists. */
     readonly truncated: boolean;
+    readonly pagination: FileManagerPagination;
     /** The directory has not been listed yet. */
     readonly loading: boolean;
     readonly refreshing: boolean;

@@ -24,21 +24,48 @@ import {
     type FileObject,
 } from '@/api/server/files/queries';
 import { useCurrentServer } from '@/api/server/queries';
+import { useSiteSettings } from '@/api/settings/queries';
 import type { FileManagerSlotData } from '@/extensions/registry';
 import type { CorePanelDestination } from '@/sdk/navigation';
 import { encodePathSegments, normalizeServerPath } from '@/helpers';
 import { usePermissions } from '@/plugins/usePermissions';
+import { getPageSearch, usePageSearch } from '@/router/pageSearch';
 import { useSelectedFiles, useServerDirectory, useServerStore } from '@/state/server';
-import type { FileManagerEntry, FileManagerModel, FileUpload } from '@/views/server/files';
+import type { FileManagerEntry, FileManagerModel, FileManagerPagination, FileUpload } from '@/views/server/files';
 import { fileBreadcrumbs, fileListDestination } from './breadcrumbs';
 import useFileUploader from './useFileUploader';
 
-export const FILE_LIST_LIMIT = 250;
-
 const noFiles: FileObject[] = [];
 
-const sortFiles = (files: FileObject[]): FileObject[] => {
-    const sortedFiles: FileObject[] = files
+const modifiedTime = (file: FileObject): number => {
+    const time = Date.parse(file.attributes.modified_at);
+
+    return Number.isNaN(time) ? 0 : time;
+};
+
+/** Keeps the newest entries, up to `limit`. Directories are kept over files and the result stays in name order. */
+const newestFiles = (sorted: FileObject[], limit: number): FileObject[] => {
+    if (sorted.length <= limit) {
+        return sorted;
+    }
+
+    const times = new Map(sorted.map((file) => [file, modifiedTime(file)]));
+    const kept = new Set(
+        [...sorted]
+            .sort(
+                (a, b) =>
+                    Number(a.attributes.is_file) - Number(b.attributes.is_file) ||
+                    (times.get(b) ?? 0) - (times.get(a) ?? 0) ||
+                    a.attributes.name.localeCompare(b.attributes.name)
+            )
+            .slice(0, limit)
+    );
+
+    return sorted.filter((file) => kept.has(file));
+};
+
+const sortFiles = (files: readonly FileObject[]): FileObject[] => {
+    const sortedFiles: FileObject[] = [...files]
         .sort((a, b) => a.attributes.name.localeCompare(b.attributes.name))
         // Directories before files.
         .sort((a, b) => Number(a.attributes.is_file) - Number(b.attributes.is_file));
@@ -65,15 +92,52 @@ function entryDestination(id: string, file: FileObject, path: string, openable: 
         : fileListDestination(id, path);
 }
 
-/** The listing of the directory in the URL and its selection, as the file manager slots receive them. */
+/** The listing of the directory in the URL, the page shown and its selection, as the file manager slots receive them. */
 function useFileListing() {
     const server = useCurrentServer();
     const directory = useServerDirectory();
     const { data, refetch, isFetching } = useServerFiles(server?.attributes.uuid ?? '', directory);
+    const navigate = useNavigate();
+    const page = usePageSearch();
     const setSelectedFiles = useServerStore((state) => state.files.setSelectedFiles);
+    const clearSelectedFiles = useServerStore((state) => state.files.clearSelectedFiles);
     const storedSelection = useSelectedFiles();
+    const settings = useSiteSettings();
+    const perPage = settings?.fileManagerPageSize ?? 250;
+    const paged = settings?.fileManagerPaginated !== false;
     const files = data?.data ?? noFiles;
-    const listed = useMemo(() => new Set(files.slice(0, FILE_LIST_LIMIT).map((file) => file.attributes.name)), [files]);
+    const sorted = useMemo(() => sortFiles(files), [files]);
+    const totalPages = paged ? Math.max(1, Math.ceil(sorted.length / perPage)) : 1;
+    const currentPage = Math.min(page, totalPages);
+    const pageFiles = useMemo(
+        () => (paged ? sorted.slice((currentPage - 1) * perPage, currentPage * perPage) : newestFiles(sorted, perPage)),
+        [paged, sorted, currentPage, perPage]
+    );
+    const pagination = useMemo<FileManagerPagination>(
+        () => ({ total: sorted.length, count: pageFiles.length, perPage, currentPage, totalPages }),
+        [sorted.length, pageFiles.length, perPage, currentPage, totalPages]
+    );
+    const setPage = useCallback(
+        (next: number) => {
+            const target = Number.isFinite(next) ? Math.min(Math.max(Math.trunc(next), 1), totalPages) : 1;
+
+            if (target === currentPage) {
+                return;
+            }
+
+            void navigate({
+                to: '/server/$id/files',
+                params: { id: server?.attributes.identifier ?? '' },
+                search: getPageSearch(target),
+                hash: encodePathSegments(directory),
+                replace: true,
+                viewTransition: false,
+            });
+            clearSelectedFiles();
+        },
+        [navigate, server, directory, currentPage, totalPages, clearSelectedFiles]
+    );
+    const listed = useMemo(() => new Set(pageFiles.map((file) => file.attributes.name)), [pageFiles]);
     const selection = useMemo(() => {
         const present = storedSelection.filter((name) => listed.has(name));
 
@@ -104,7 +168,7 @@ function useFileListing() {
         throw new Error('The file manager renders once its server has loaded.');
     }
 
-    return { slot, listed: data !== undefined };
+    return { slot, listed: data !== undefined, pageFiles, pagination, setPage };
 }
 
 function useUploads() {
@@ -123,7 +187,7 @@ function useUploads() {
 }
 
 export default function useFileManagerModel(): FileManagerModel {
-    const { slot, listed } = useFileListing();
+    const { slot, listed, pageFiles: files, pagination, setPage } = useFileListing();
     const { server, directory, selectedFiles, isFetching, setSelectedFiles, refresh } = slot;
     const { identifier: id, uuid } = server.attributes;
     const navigate = useNavigate();
@@ -148,7 +212,6 @@ export default function useFileManagerModel(): FileManagerModel {
     const upload = useFileUploader();
     const { uploads, cancelUpload, clearUploads } = useUploads();
 
-    const files = useMemo(() => sortFiles(slot.files.slice(0, FILE_LIST_LIMIT)), [slot.files]);
     const entries = useMemo(
         () =>
             files.map<FileManagerEntry>((file) => {
@@ -225,6 +288,7 @@ export default function useFileManagerModel(): FileManagerModel {
                 });
             },
             select: setSelectedFiles,
+            setPage,
             refresh,
             createDirectory: async (name) => {
                 allow(canCreate, 'file.create');
@@ -284,6 +348,7 @@ export default function useFileManagerModel(): FileManagerModel {
         canDelete,
         canArchive,
         setSelectedFiles,
+        setPage,
         refresh,
         clearSelectedFiles,
         removeSelectedFile,
@@ -305,7 +370,8 @@ export default function useFileManagerModel(): FileManagerModel {
             directory,
             breadcrumbs: fileBreadcrumbs(id, directory, false),
             entries,
-            truncated: slot.files.length > FILE_LIST_LIMIT,
+            truncated: pagination.total > pagination.count,
+            pagination,
             loading: !listed,
             refreshing: listed && isFetching,
             selection: selectedFiles,
@@ -320,6 +386,6 @@ export default function useFileManagerModel(): FileManagerModel {
             actions,
             slot,
         }),
-        [id, directory, entries, slot, listed, isFetching, selectedFiles, permissions, uploads, actions]
+        [id, directory, entries, pagination, slot, listed, isFetching, selectedFiles, permissions, uploads, actions]
     );
 }

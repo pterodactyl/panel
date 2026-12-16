@@ -43,6 +43,8 @@ class AssetComposer
             'logo' => ReplaceBrandLogo::url(),
             'locale' => config('app.locale', 'en'),
             'userAvatarsEnabled' => config('pterodactyl.client_features.avatars.enabled', false),
+            'fileManagerPaginated' => config('pterodactyl.files.list_pagination', true),
+            'fileManagerPageSize' => config('pterodactyl.files.list_page_size', 250),
             'recaptcha' => [
                 'enabled' => config('recaptcha.enabled', false),
                 'siteKey' => config('recaptcha.website_key', ''),

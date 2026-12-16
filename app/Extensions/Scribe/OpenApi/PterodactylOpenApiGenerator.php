@@ -2444,6 +2444,8 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
                         'pterodactyl:client_features:allocations:enabled',
                         'pterodactyl:client_features:allocations:range_start',
                         'pterodactyl:client_features:allocations:range_end',
+                        'pterodactyl:files:list_pagination',
+                        'pterodactyl:files:list_page_size',
                     ],
                     'properties' => [
                         'recaptcha:enabled' => ['type' => 'boolean', 'example' => false],
@@ -2454,6 +2456,8 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
                         'pterodactyl:client_features:allocations:enabled' => ['type' => 'boolean', 'example' => false],
                         'pterodactyl:client_features:allocations:range_start' => ['type' => 'integer', 'nullable' => true, 'example' => null],
                         'pterodactyl:client_features:allocations:range_end' => ['type' => 'integer', 'nullable' => true, 'example' => null],
+                        'pterodactyl:files:list_pagination' => ['type' => 'boolean', 'example' => true],
+                        'pterodactyl:files:list_page_size' => ['type' => 'integer', 'example' => 250],
                     ],
                 ],
                 'meta' => [

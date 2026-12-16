@@ -137,6 +137,10 @@ return [
 
     'files' => [
         'max_edit_size' => (int) env('PTERODACTYL_FILES_MAX_EDIT_SIZE', 1024 * 1024 * 4),
+        // Should the file manager split large directories into pages? When off, only the most recently modified entries are listed.
+        'list_pagination' => (bool) env('PTERODACTYL_FILES_LIST_PAGINATION', true),
+        // The number of entries per page, kept between 10 and 1000.
+        'list_page_size' => max(10, min(1000, (int) env('PTERODACTYL_FILES_LIST_PAGE_SIZE', 250))),
     ],
 
     /*

@@ -1552,7 +1552,7 @@ the view's layers; a page's **engine slots** are rendered around it by the engin
 | `server.files.editor.canvas` | server | `FileEditorModel` | `model: FileEditorModel` |  |  |
 | `server.files.editor.language` | server | `FileEditorModel` | `model: FileEditorModel` |  |  |
 | `server.files.editor.notice` | server | `FileEditorModel` | `model: FileEditorModel` |  |  |
-| `server.files.manager` | server | `FileManagerModel` |  |  | directory, selected, uploading, readOnly, empty, loading |
+| `server.files.manager` | server | `FileManagerModel` |  |  | directory, selected, uploading, readOnly, paged, limited, empty, loading |
 | `server.files.manager.list` | server | `FileManagerModel` | `model: FileManagerModel` | `server.files.rowActions` |  |
 | `server.files.manager.selection` | server | `FileManagerModel` | `model: FileManagerModel` | `server.files.selectionActions` |  |
 | `server.files.manager.toolbar` | server | `FileManagerModel` | `model: FileManagerModel` | `server.files.toolbar` |  |

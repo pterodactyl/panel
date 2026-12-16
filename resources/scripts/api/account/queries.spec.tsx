@@ -162,6 +162,8 @@ describe('session queries', () => {
                     recaptchaWebsiteKey: 'site-key',
                     guzzleTimeout: 15,
                     guzzleConnectTimeout: 5,
+                    fileManagerPaginated: false,
+                    fileManagerPageSize: 500,
                     allocationsEnabled: false,
                     allocationsRangeStart: '',
                     allocationsRangeEnd: '',
@@ -175,6 +177,8 @@ describe('session queries', () => {
                 name: 'Renamed Panel',
                 locale: 'de',
                 userAvatarsEnabled: false,
+                fileManagerPaginated: false,
+                fileManagerPageSize: 500,
                 recaptcha: { enabled: true, siteKey: 'site-key' },
             })
         );

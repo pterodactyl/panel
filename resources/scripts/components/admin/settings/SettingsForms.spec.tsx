@@ -49,6 +49,8 @@ const settings: AdminSettings = {
         'pterodactyl:client_features:allocations:enabled': false,
         'pterodactyl:client_features:allocations:range_start': null,
         'pterodactyl:client_features:allocations:range_end': null,
+        'pterodactyl:files:list_pagination': true,
+        'pterodactyl:files:list_page_size': 250,
     },
     meta: { load_environment_only: true, show_recaptcha_warning: false },
 };

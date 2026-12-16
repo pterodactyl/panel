@@ -14,7 +14,12 @@ interface AdvancedSettingsFormValues {
     allocationsEnabled: boolean;
     allocationsRangeStart: string;
     allocationsRangeEnd: string;
+    fileManagerPaginated: boolean;
+    fileManagerPageSize: NumberInputValue;
 }
+
+const FILE_MANAGER_PAGE_SIZE_MIN = 10;
+const FILE_MANAGER_PAGE_SIZE_MAX = 1000;
 
 const advancedSettingsFormValues = (settings: AdminSettings): AdvancedSettingsFormValues => ({
     recaptchaEnabled: settings.advanced['recaptcha:enabled'],
@@ -25,6 +30,8 @@ const advancedSettingsFormValues = (settings: AdminSettings): AdvancedSettingsFo
     allocationsEnabled: settings.advanced['pterodactyl:client_features:allocations:enabled'],
     allocationsRangeStart: String(settings.advanced['pterodactyl:client_features:allocations:range_start'] ?? ''),
     allocationsRangeEnd: String(settings.advanced['pterodactyl:client_features:allocations:range_end'] ?? ''),
+    fileManagerPaginated: settings.advanced['pterodactyl:files:list_pagination'],
+    fileManagerPageSize: settings.advanced['pterodactyl:files:list_page_size'],
 });
 
 export default function AdvancedSettingsForm({ settings }: { settings: AdminSettings }) {
@@ -50,6 +57,8 @@ export default function AdvancedSettingsForm({ settings }: { settings: AdminSett
                         allocationsRangeStart:
                             value.allocationsRangeStart === '' ? '' : Number(value.allocationsRangeStart),
                         allocationsRangeEnd: value.allocationsRangeEnd === '' ? '' : Number(value.allocationsRangeEnd),
+                        fileManagerPaginated: value.fileManagerPaginated,
+                        fileManagerPageSize: submittedNumber(value.fileManagerPageSize),
                     })
                 );
                 form.reset({ ...value, recaptchaSecretKey: '' });
@@ -156,6 +165,42 @@ export default function AdvancedSettingsForm({ settings }: { settings: AdminSett
                                 type='number'
                                 id='allocations_range_end'
                                 label='Ending Port'
+                                disabled={readOnly}
+                            />
+                        )}
+                    </form.AppField>
+                </div>
+            </TitledGreyBox>
+            <TitledGreyBox title='File Manager' className='mt-6'>
+                <form.AppField name='fileManagerPaginated'>
+                    {(field) => (
+                        <field.SwitchField
+                            label='Paginate Large Directories'
+                            description='Split large directories into pages instead of listing only their most recently modified files.'
+                            disabled={readOnly}
+                        />
+                    )}
+                </form.AppField>
+                <div className='mt-6'>
+                    <form.AppField
+                        name='fileManagerPageSize'
+                        validators={{
+                            onChange: requiredNumber('A number of files per page must be provided.', (value) =>
+                                Number.isInteger(value) &&
+                                value >= FILE_MANAGER_PAGE_SIZE_MIN &&
+                                value <= FILE_MANAGER_PAGE_SIZE_MAX
+                                    ? undefined
+                                    : `Files per page must be a whole number between ${FILE_MANAGER_PAGE_SIZE_MIN} and ${FILE_MANAGER_PAGE_SIZE_MAX}.`
+                            ),
+                        }}
+                    >
+                        {(field) => (
+                            <field.NumberField
+                                id='file_manager_page_size'
+                                label='Files Per Page'
+                                description={`Between ${FILE_MANAGER_PAGE_SIZE_MIN} and ${FILE_MANAGER_PAGE_SIZE_MAX}. Also the number of files listed when pagination is disabled.`}
+                                min={FILE_MANAGER_PAGE_SIZE_MIN}
+                                max={FILE_MANAGER_PAGE_SIZE_MAX}
                                 disabled={readOnly}
                             />
                         )}

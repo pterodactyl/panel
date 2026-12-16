@@ -108,12 +108,20 @@ export function createTestFileManager(options: Partial<FileManagerModel> = {}): 
         createTestFileManagerEntry(),
     ];
     const selection = options.selection ?? [];
+    const pagination = options.pagination ?? {
+        total: entries.length,
+        count: entries.length,
+        perPage: Math.max(entries.length, 250),
+        currentPage: 1,
+        totalPages: 1,
+    };
 
     return {
         directory,
         breadcrumbs: fileBreadcrumbs(TEST_SERVER, directory, false),
         entries,
-        truncated: false,
+        truncated: pagination.total > pagination.count,
+        pagination,
         loading: false,
         refreshing: false,
         selection,
@@ -139,6 +147,7 @@ export function createTestFileManager(options: Partial<FileManagerModel> = {}): 
             navigate: async () => {},
             newFile: async () => {},
             select: () => {},
+            setPage: () => {},
             refresh: async () => {},
             createDirectory: async () => {},
             rename: async () => {},
