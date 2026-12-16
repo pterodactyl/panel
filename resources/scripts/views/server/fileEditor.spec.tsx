@@ -133,7 +133,7 @@ function Where() {
     return <p aria-label='Location'>{`${pathname}#${hash}`}</p>;
 }
 
-function open(path: string, permissions?: string[]) {
+function open(path: string, permissions?: string[], listLoader?: () => Promise<void>) {
     const { queryClient, testing, serverQueryOptions, View, Frame } = loaded;
     const Page = () => (
         <Frame>
@@ -160,7 +160,12 @@ function open(path: string, permissions?: string[]) {
             authenticated.addChildren([
                 server.addChildren([
                     createRoute({ getParentRoute: () => server, path: 'files/$action', component: Page }),
-                    createRoute({ getParentRoute: () => server, path: 'files', component: () => <p>File list</p> }),
+                    createRoute({
+                        getParentRoute: () => server,
+                        path: 'files',
+                        loader: listLoader,
+                        component: () => <p>File list</p>,
+                    }),
                 ]),
             ]),
         ]),
@@ -201,6 +206,23 @@ it('opens the loaded document in a replacement and saves the reported buffer thr
     expect(writes()).toEqual([expect.objectContaining({ method: 'post', file: '/config/app.yml', body: 'edited' })]);
     expect(state().dirty).toBe(false);
     expect(screen.getByLabelText('Buffer')).toHaveValue('edited');
+});
+
+it('does not read a directory path while the location moves back to the list', async () => {
+    replace(Custom);
+    const router = open('/server/test-server/files/edit#/config/app.yml', undefined, () => new Promise<void>(() => {}));
+
+    expect(await screen.findByLabelText('Buffer')).toHaveValue('loaded:/config/app.yml');
+    void router.navigate({ to: '/server/$id/files', params: { id: 'test-server' }, hash: '/config' });
+    await waitFor(() =>
+        expect(screen.getByLabelText('Location')).toHaveTextContent('/server/test-server/files#/config')
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const reads = requests.filter((request) => request.path.endsWith('/files/contents'));
+
+    expect(screen.getByLabelText('Buffer')).toBeInTheDocument();
+    expect(reads.map((request) => request.file)).toEqual(['/config/app.yml']);
 });
 
 it('opens a previously cached document with freshly fetched content', async () => {

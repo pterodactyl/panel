@@ -15,7 +15,7 @@ let http: typeof Http.default;
 let View: typeof Views.View;
 let host: Testing.ExtensionTestHost | undefined;
 let portal: HTMLElement;
-let requests: { path: string; body: unknown }[];
+let requests: { path: string; body: unknown; directory?: string | null }[];
 let originalAdapter: typeof http.defaults.adapter;
 
 const entry = (name: string, mimetype: string, isFile = true) => ({
@@ -66,7 +66,7 @@ beforeEach(async () => {
         const url = new URL(config.url!, 'https://panel.test');
         const directory = url.searchParams.get('directory') ?? (config.params as { directory?: string })?.directory;
 
-        requests.push({ path: url.pathname, body: config.data });
+        requests.push({ path: url.pathname, body: config.data, directory });
         const data = url.pathname.endsWith('/files/list')
             ? { object: 'list', data: listings.get(directory ?? '') ?? [] }
             : '';
@@ -162,6 +162,26 @@ it('gives a replacement the listing and runs selection, navigation and deletion 
 
     fireEvent.click(screen.getByRole('button', { name: 'Up' }));
     await waitFor(() => expect(state().directory).toBe('/config'));
+});
+
+it('does not list a file path while the location moves to the editor', async () => {
+    override('server.files.manager', Custom);
+    open();
+
+    await waitFor(() => expect(state().loading).toBe(false));
+    await host!.navigate({
+        to: '/server/$id/files/$action',
+        params: { id: 'test-server', action: 'edit' },
+        hash: '/config/b.txt',
+    });
+    await waitFor(() => expect(host!.location().pathname).toBe('/server/test-server/files/edit'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const listed = requests.filter((request) => request.path.endsWith('/files/list'));
+
+    expect(state()).toMatchObject({ directory: '/config', loading: false });
+    expect(state().entries).toHaveLength(3);
+    expect(listed.map((request) => request.directory)).toEqual(['/config']);
 });
 
 it('refuses a mutation the user has no permission for before any request is sent', async () => {

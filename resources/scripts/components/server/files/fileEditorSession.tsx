@@ -1,17 +1,18 @@
 import { createContext, use, useCallback, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { basename, dirname, join, normalize } from 'pathe';
-import { useLocation, useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { httpErrorToHuman } from '@/api/http';
 import { useSaveFileContent, useServerFileContent, writeFileContentsInput } from '@/api/server/files/queries';
 import { useCurrentServer } from '@/api/server/queries';
 import CodemirrorEditor from '@/components/elements/LazyCodemirrorEditor';
 import { useDialogState } from '@/components/elements/dialog';
-import { encodePathSegments, hashToPath } from '@/helpers';
+import { encodePathSegments } from '@/helpers';
 import { clearNewFileDraft, readNewFileDraft, writeNewFileDraft } from '@/lib/fileDrafts';
 import modes from '@/modes';
 import { useDebouncedCallback } from '@/plugins/useDebouncedCallback';
 import { useNavigationBlocker } from '@/plugins/useNavigationBlocker';
 import { usePermissions } from '@/plugins/usePermissions';
+import { useFileEditorPath } from '@/state/server';
 import type { FileEditorCanvasProps, FileEditorModel, FileEditorPageModel } from '@/views/server/files';
 import { fileBreadcrumbs } from './breadcrumbs';
 import FileNameModal from './FileNameModal';
@@ -241,8 +242,7 @@ export default function FileEditorFrame({ children }: { children?: ReactNode }) 
     const { action } = useParams({ strict: false });
     const isEditingFile = action === 'edit';
     const router = useRouter();
-    const { hash } = useLocation();
-    const file = hashToPath(hash);
+    const file = useFileEditorPath();
 
     const server = useCurrentServer()!;
     const id = server.attributes.identifier;

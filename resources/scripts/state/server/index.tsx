@@ -100,11 +100,32 @@ export function useServerStore<R>(selector: (state: ServerStore) => R): R {
     return useStore(useServerStoreApi(), selector);
 }
 
-export const useServerDirectory = () => {
-    const hash = useLocation({ select: (location) => location.hash });
+const FILE_LIST_PATHNAME = /\/files\/?$/;
+const FILE_EDITOR_PATHNAME = /\/files\/[^/]+\/?$/;
 
-    return hashToPath(hash);
-};
+/**
+ * The path in the location's hash while the location matches `pathname`, else the last one it held
+ * while it did. When the router moves between the file list and the editor, the outgoing view still
+ * renders with the next route's hash (a file for the list, a directory for the editor) until the new
+ * route is ready, and must not load it.
+ */
+function useHashPathWhile(pathname: RegExp): string {
+    const path = useLocation({ select: (location) => hashToPath(location.hash) });
+    const active = useLocation({ select: (location) => pathname.test(location.pathname) });
+    const [held, setHeld] = useState(path);
+
+    if (active && held !== path) {
+        setHeld(path);
+    }
+
+    return active ? path : held;
+}
+
+/** The directory the file list shows (`/server/$id/files#<directory>`). */
+export const useServerDirectory = () => useHashPathWhile(FILE_LIST_PATHNAME);
+
+/** The file, or a new file's directory, the editor shows (`/server/$id/files/$action#<path>`). */
+export const useFileEditorPath = () => useHashPathWhile(FILE_EDITOR_PATHNAME);
 
 export const useSelectedFiles = () => {
     const directory = useServerDirectory();
