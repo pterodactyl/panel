@@ -41,7 +41,13 @@ final readonly class DeployServerDatabase implements DeploysServerDatabases
         $validated = Validator::make($input, self::rules())->safe();
 
         return DB::transaction(function () use ($server, $validated): Database {
-            throw_if($server->databases()->lockForUpdate()->count() >= $server->database_limit, DisplayException::class, 'Cannot create additional databases on this server: limit has been reached.');
+            // Serialize per server on the server's own row instead of a locking
+            // range read over `databases` (#7341): the count below is this
+            // transaction's first plain read, so it sees every create the row
+            // lock waited on, and different servers never contend.
+            $server->newQuery()->whereKey($server->getKey())->lockForUpdate()->toBase()->value('id');
+
+            throw_if($server->databases()->count() >= $server->database_limit, DisplayException::class, 'Cannot create additional databases on this server: limit has been reached.');
 
             $hosts = DatabaseHost::query()->get()->toBase();
             throw_if($hosts->isEmpty(), NoSuitableDatabaseHostException::class);
