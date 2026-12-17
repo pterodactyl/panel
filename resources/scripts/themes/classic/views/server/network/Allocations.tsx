@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Network } from 'lucide-react';
 import {
     actionsColumn,
+    Alert,
     Badge,
     Button,
     Code,
@@ -64,7 +65,7 @@ function DeleteAllocationButton({ model, allocation }: CellProps) {
                 />
             )}
         >
-            This allocation will be immediately removed from your server.
+            This removes the allocation from your server. If the server is running, restart it to apply the change.
         </Dialog.ConfirmTrigger>
     );
 }
@@ -146,6 +147,20 @@ export default function Allocations({ model, className }: ViewProps<'server.allo
     return (
         <div className={className}>
             <SpinnerOverlay visible={creating} />
+            {model.restartNotice && (
+                <Alert type='warning' className='mb-4'>
+                    <div className='flex flex-wrap items-center justify-between gap-3'>
+                        <span className='break-words'>
+                            Restart <strong>{model.restartNotice.serverName}</strong> to apply the port changes.
+                        </span>
+                        {model.restartNotice.restart && (
+                            <Button size='small' onClick={model.restartNotice.restart}>
+                                Restart now
+                            </Button>
+                        )}
+                    </div>
+                </Alert>
+            )}
             {model.canManage && (
                 <ListToolbar
                     summary={`You are currently using ${model.allocations.length} of ${model.limit} allowed allocations for this server.`}

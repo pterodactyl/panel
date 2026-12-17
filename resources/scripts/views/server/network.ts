@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
     createServerAllocationInput,
     deleteServerAllocationInput,
@@ -12,6 +12,9 @@ import {
     type ServerAllocation,
 } from '@/api/server/network/queries';
 import { useCurrentServer } from '@/api/server/queries';
+import { SocketRequest } from '@/components/server/events';
+import { usePersistedState } from '@/plugins/usePersistedState';
+import { useServerStatus, useServerStore, useSocketConnected, useSocketInstance } from '@/state/server';
 import { ip } from '@/lib/formatters';
 import { usePermissions } from '@/plugins/usePermissions';
 import { implementViews } from '../registry';
@@ -39,6 +42,8 @@ export interface ServerAllocationsModel {
     readonly canManage: boolean;
     /** `canManage`, with room left under the limit. */
     readonly canCreate: boolean;
+    /** Pending port changes for this server. Only authorized users can restart it. */
+    readonly restartNotice: { readonly serverName: string; readonly restart: (() => void) | null } | null;
     /** Core has already shown a toast for a rejection. */
     readonly actions: {
         /** Assigns another allocation from the node. */
@@ -80,6 +85,24 @@ const useNetworkPageModel = () => pageStatus(useAllocationsQuery().query);
 function useServerAllocationsModel(): ServerAllocationsModel {
     const { server, query } = useAllocationsQuery();
     const uuid = server?.attributes.uuid ?? '';
+    const serverName = server?.attributes.name ?? '';
+    const status = useServerStatus();
+    const connected = useSocketConnected();
+    const socket = useSocketInstance();
+    const [canRestart] = usePermissions(['control.restart']);
+    const [changedAt, setChangedAt] = usePersistedState<number | undefined>(`allocation-changed:${uuid}`, undefined);
+    // Uptime also catches restarts that happened while the Network page was closed.
+    const restarted = useServerStore(
+        (state) => changedAt !== undefined && state.stats.startedAt !== null && state.stats.startedAt > changedAt
+    );
+    const applied = connected && (status === 'offline' || status === 'starting' || restarted);
+
+    useEffect(() => {
+        if (changedAt !== undefined && applied) {
+            setChangedAt(undefined);
+        }
+    }, [changedAt, applied, setChangedAt]);
+
     const limit = server?.attributes.feature_limits.allocations ?? 0;
     const [create, update, remove] = usePermissions(['allocation.create', 'allocation.update', 'allocation.delete']);
     const { mutateAsync: createAllocation } = useCreateServerAllocation();
@@ -90,6 +113,7 @@ function useServerAllocationsModel(): ServerAllocationsModel {
     const loading = query.data === undefined;
 
     return useMemo(() => {
+        const markChanged = () => setChangedAt(Date.now());
         const allocations = listed.map(allocationItem);
         const canManage = create && limit > 0;
 
@@ -100,22 +124,40 @@ function useServerAllocationsModel(): ServerAllocationsModel {
             permissions: { create, update, delete: remove },
             canManage,
             canCreate: canManage && limit > allocations.length,
+            restartNotice:
+                changedAt !== undefined && !applied && connected && status === 'running'
+                    ? {
+                          serverName,
+                          restart: canRestart && socket ? () => socket.send(SocketRequest.SET_STATE, 'restart') : null,
+                      }
+                    : null,
             actions: {
                 create: async () => {
                     await createAllocation(createServerAllocationInput(uuid));
+                    markChanged();
                 },
                 setPrimary: async (id) => {
                     await setPrimary(setPrimaryAllocationInput(uuid, id));
+                    markChanged();
                 },
                 setNotes: async (id, notes) => {
                     await setNotes(updateAllocationNotesInput(uuid, id, notes));
                 },
                 remove: async (id) => {
                     await deleteAllocation(deleteServerAllocationInput(uuid, id));
+                    markChanged();
                 },
             },
         };
     }, [
+        changedAt,
+        setChangedAt,
+        applied,
+        connected,
+        status,
+        serverName,
+        canRestart,
+        socket,
         listed,
         loading,
         limit,
@@ -154,6 +196,7 @@ const allocationsFixture = (options: Partial<ServerAllocationsModel> = {}): Serv
     permissions: { create: true, update: true, delete: true },
     canManage: true,
     canCreate: true,
+    restartNotice: null,
     actions: { create: resolved, setPrimary: resolved, setNotes: resolved, remove: resolved },
     ...options,
 });

@@ -88,7 +88,7 @@ export const useCreateServerAllocation = () => {
         onSuccess: async (allocation, { path }) => {
             await upsertAllocation(queryClient, path.server_uuid, allocation);
             toast.success('Allocation created', {
-                description: `${allocation.attributes.ip}:${allocation.attributes.port} is available.`,
+                description: `${allocation.attributes.ip}:${allocation.attributes.port} has been assigned.`,
             });
         },
         onError: (error) => notifyHttpError(error, 'Unable to create allocation'),

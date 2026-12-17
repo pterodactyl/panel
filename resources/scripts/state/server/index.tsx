@@ -68,6 +68,7 @@ const createServerStore = () =>
                 stats: {
                     ...state.stats,
                     current: emptyStatsSample,
+                    startedAt: null,
                     graphs: emptyGraphs,
                     totals: { tx: -1, rx: -1 },
                 },
