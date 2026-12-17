@@ -70,11 +70,21 @@ final readonly class FilesClient
         ]);
     }
 
-    public function copyFile(string $location): Response
+    public function copyFile(string $location, bool $returnName = false): ?string
     {
-        return $this->connection->request('POST', "/api/servers/{$this->uuid}/files/copy", [
-            'json' => ['location' => $location],
+        $response = $this->connection->request('POST', "/api/servers/{$this->uuid}/files/copy", [
+            'json' => ['location' => $location, 'return_name' => $returnName],
         ]);
+
+        // Older Wings releases complete the copy without returning its name.
+        if (! $returnName || $response->noContent()) {
+            return null;
+        }
+
+        $data = $this->connection->decode($response, ['data.name' => ['required', 'string']]);
+
+        /** @var array{name: string} $data */
+        return $data['name'];
     }
 
     /** @param array<mixed> $files */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Tests\Pest\Integration\Api\Client\Server\Files\FileControllerTest;
 
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Event;
 use Pterodactyl\Enum\Permissions;
 use Pterodactyl\Events\ActivityLogged;
@@ -129,6 +130,44 @@ test('file can be copied', function (): void {
     $fake = new FakeDaemonFile;
     $this->actingAs($user)->postJson($this->link($server, '/files/copy'), ['location' => '/test.txt'])->assertNoContent();
     $fake->assertFileCopied('/test.txt');
+});
+test('copy returns the exact filename from Wings when requested', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value]);
+    $fake = new FakeDaemonFile;
+    $name = '世界 copy 7.tar.gz';
+    $fake->response = new Response(200, [], json_encode(['name' => $name], JSON_THROW_ON_ERROR));
+
+    $this->actingAs($user)->postJson($this->link($server, '/files/copy'), [
+        'location' => '/backups/世界.tar.gz',
+        'return_name' => true,
+    ])->assertOk()->assertExactJson(['name' => $name]);
+
+    expect($fake->calls)->toHaveCount(1)
+        ->and(json_decode($fake->calls[0]['content'], true, flags: JSON_THROW_ON_ERROR))
+        ->toBe(['location' => '/backups/世界.tar.gz', 'return_name' => true]);
+    $this->assertActivityFor('server:file.copy', $user, $server);
+});
+test('copy succeeds without a name on older Wings and never retries', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->response = new Response(204);
+
+    $this->actingAs($user)->postJson($this->link($server, '/files/copy'), [
+        'location' => '/test.txt',
+        'return_name' => true,
+    ])->assertNoContent();
+
+    expect($fake->calls)->toHaveCount(1);
+});
+test('an invalid return_name does not start a copy', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value]);
+    $fake = new FakeDaemonFile;
+
+    $this->actingAs($user)->postJson($this->link($server, '/files/copy'), [
+        'location' => '/test.txt',
+        'return_name' => 'invalid',
+    ])->assertUnprocessable();
+    $fake->assertNothingHappened();
 });
 test('file can be decompressed', function (): void {
     [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);

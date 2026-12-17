@@ -8,5 +8,5 @@ use Pterodactyl\Models\Server;
 
 interface CopiesFiles
 {
-    public function copy(Server $server, string $location): void;
+    public function copy(Server $server, string $location, bool $returnName = false): ?string;
 }

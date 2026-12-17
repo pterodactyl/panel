@@ -22,6 +22,7 @@ class CopyFileRequest extends ClientApiRequest implements ClientPermissionsReque
     {
         return [
             'location' => ['required', 'string', 'max:2048'],
+            'return_name' => ['sometimes', 'boolean'],
         ];
     }
 }

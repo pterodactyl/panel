@@ -3229,6 +3229,10 @@ export type ClientCopyFileRequest = {
      * The location. Must not be greater than 2048 characters.
      */
     location: string;
+    /**
+     * Request the new filename from Wings. Defaults to false.
+     */
+    return_name?: boolean;
 };
 /**
  * Raw file contents to write.
@@ -3815,6 +3819,12 @@ export type ClientListServerActivityFilterOptionsResponseBody = {
     };
 };
 export type ClientGetFileContentsResponseBody = string;
+export type ClientCopyFileResponseBody = {
+    /**
+     * The basename of the new file.
+     */
+    name: string;
+};
 /**
  * Filter activity by event name.
  */
@@ -12663,7 +12673,11 @@ export type ClientCopyFileErrors = {
 export type ClientCopyFileError = ClientCopyFileErrors[keyof ClientCopyFileErrors];
 export type ClientCopyFileResponses = {
     /**
-     * File copied.
+     * The filename chosen by Wings, without the directory.
+     */
+    200: ClientCopyFileResponseBody;
+    /**
+     * File copied. The name was not requested or Wings does not support returning it.
      */
     204: void;
 };
