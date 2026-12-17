@@ -1356,7 +1356,7 @@ export type ClientServerSubuserAttributes = {
     avatar: string | null;
     '2fa_enabled': boolean;
     created_at: string;
-    permissions: Array<'websocket.connect' | 'control.console' | 'control.start' | 'control.stop' | 'control.restart' | 'user.create' | 'user.read' | 'user.update' | 'user.delete' | 'file.create' | 'file.read' | 'file.read-content' | 'file.update' | 'file.delete' | 'file.archive' | 'file.sftp' | 'backup.create' | 'backup.read' | 'backup.delete' | 'backup.download' | 'backup.restore' | 'allocation.read' | 'allocation.create' | 'allocation.update' | 'allocation.delete' | 'startup.read' | 'startup.update' | 'startup.docker-image' | 'database.create' | 'database.read' | 'database.update' | 'database.delete' | 'database.view_password' | 'schedule.create' | 'schedule.read' | 'schedule.update' | 'schedule.delete' | 'settings.rename' | 'settings.reinstall' | 'activity.read' | string>;
+    permissions: Array<'websocket.connect' | 'control.console' | 'control.start' | 'control.stop' | 'control.restart' | 'user.create' | 'user.read' | 'user.update' | 'user.delete' | 'file.create' | 'file.read' | 'file.read-content' | 'file.update' | 'file.delete' | 'file.archive' | 'file.sftp' | 'backup.create' | 'backup.read' | 'backup.delete' | 'backup.download' | 'backup.restore' | 'allocation.read' | 'allocation.create' | 'allocation.update' | 'allocation.delete' | 'startup.read' | 'startup.update' | 'startup.docker-image' | 'database.create' | 'database.read' | 'database.update' | 'database.delete' | 'database.update_remote' | 'database.view_password' | 'schedule.create' | 'schedule.read' | 'schedule.update' | 'schedule.delete' | 'settings.rename' | 'settings.reinstall' | 'activity.read' | string>;
 };
 export type ClientServerSubuserListResponse = {
     object: string;
@@ -3208,6 +3208,12 @@ export type ClientCreateServerDatabaseRequest = {
      */
     remote: string;
 };
+export type ClientUpdateServerDatabaseRemoteRequest = {
+    /**
+     * The remote database address. Must match the regex /^[\w\-\/.%:]+$/. Must not be greater than 191 characters.
+     */
+    remote: string;
+};
 export type ClientRenameFilesRequest = {
     /**
      * The root. Must not be greater than 2048 characters.
@@ -3441,13 +3447,13 @@ export type ClientCreateServerSubuserRequest = {
     /**
      * Permissions granted to the user.
      */
-    permissions?: Array<'websocket.connect' | 'control.console' | 'control.start' | 'control.stop' | 'control.restart' | 'user.create' | 'user.read' | 'user.update' | 'user.delete' | 'file.create' | 'file.read' | 'file.read-content' | 'file.update' | 'file.delete' | 'file.archive' | 'file.sftp' | 'backup.create' | 'backup.read' | 'backup.delete' | 'backup.download' | 'backup.restore' | 'allocation.read' | 'allocation.create' | 'allocation.update' | 'allocation.delete' | 'startup.read' | 'startup.update' | 'startup.docker-image' | 'database.create' | 'database.read' | 'database.update' | 'database.delete' | 'database.view_password' | 'schedule.create' | 'schedule.read' | 'schedule.update' | 'schedule.delete' | 'settings.rename' | 'settings.reinstall' | 'activity.read' | string>;
+    permissions?: Array<'websocket.connect' | 'control.console' | 'control.start' | 'control.stop' | 'control.restart' | 'user.create' | 'user.read' | 'user.update' | 'user.delete' | 'file.create' | 'file.read' | 'file.read-content' | 'file.update' | 'file.delete' | 'file.archive' | 'file.sftp' | 'backup.create' | 'backup.read' | 'backup.delete' | 'backup.download' | 'backup.restore' | 'allocation.read' | 'allocation.create' | 'allocation.update' | 'allocation.delete' | 'startup.read' | 'startup.update' | 'startup.docker-image' | 'database.create' | 'database.read' | 'database.update' | 'database.delete' | 'database.update_remote' | 'database.view_password' | 'schedule.create' | 'schedule.read' | 'schedule.update' | 'schedule.delete' | 'settings.rename' | 'settings.reinstall' | 'activity.read' | string>;
 };
 export type ClientUpdateServerSubuserRequest = {
     /**
      * Permissions granted to the user.
      */
-    permissions?: Array<'websocket.connect' | 'control.console' | 'control.start' | 'control.stop' | 'control.restart' | 'user.create' | 'user.read' | 'user.update' | 'user.delete' | 'file.create' | 'file.read' | 'file.read-content' | 'file.update' | 'file.delete' | 'file.archive' | 'file.sftp' | 'backup.create' | 'backup.read' | 'backup.delete' | 'backup.download' | 'backup.restore' | 'allocation.read' | 'allocation.create' | 'allocation.update' | 'allocation.delete' | 'startup.read' | 'startup.update' | 'startup.docker-image' | 'database.create' | 'database.read' | 'database.update' | 'database.delete' | 'database.view_password' | 'schedule.create' | 'schedule.read' | 'schedule.update' | 'schedule.delete' | 'settings.rename' | 'settings.reinstall' | 'activity.read' | string>;
+    permissions?: Array<'websocket.connect' | 'control.console' | 'control.start' | 'control.stop' | 'control.restart' | 'user.create' | 'user.read' | 'user.update' | 'user.delete' | 'file.create' | 'file.read' | 'file.read-content' | 'file.update' | 'file.delete' | 'file.archive' | 'file.sftp' | 'backup.create' | 'backup.read' | 'backup.delete' | 'backup.download' | 'backup.restore' | 'allocation.read' | 'allocation.create' | 'allocation.update' | 'allocation.delete' | 'startup.read' | 'startup.update' | 'startup.docker-image' | 'database.create' | 'database.read' | 'database.update' | 'database.delete' | 'database.update_remote' | 'database.view_password' | 'schedule.create' | 'schedule.read' | 'schedule.update' | 'schedule.delete' | 'settings.rename' | 'settings.reinstall' | 'activity.read' | string>;
 };
 export type ClientCreateServerBackupRequest = {
     /**
@@ -4687,6 +4693,10 @@ export type ClientListServerDatabasesServerUuidPathParameter = string;
 export type ClientRotateServerDatabasePasswordIncludeQueryParameter = 'password';
 export type ClientRotateServerDatabasePasswordServerUuidPathParameter = string;
 export type ClientRotateServerDatabasePasswordDatabaseIdPathParameter = string;
+/**
+ * Include the password if authorized.
+ */
+export type ClientUpdateServerDatabaseRemoteIncludeQueryParameter = 'password';
 export type ClientDeleteServerDatabaseServerUuidPathParameter = string;
 export type ClientDeleteServerDatabaseDatabaseIdPathParameter = string;
 /**
@@ -12448,6 +12458,52 @@ export type ClientDeleteServerDatabaseResponses = {
     204: void;
 };
 export type ClientDeleteServerDatabaseResponse = ClientDeleteServerDatabaseResponses[keyof ClientDeleteServerDatabaseResponses];
+export type ClientUpdateServerDatabaseRemoteData = {
+    body: ClientUpdateServerDatabaseRemoteRequest;
+    path: {
+        /**
+         * The server UUID.
+         */
+        server_uuid: ClientDeleteServerDatabaseServerUuidPathParameter;
+        /**
+         * The database ID.
+         */
+        database_id: ClientDeleteServerDatabaseDatabaseIdPathParameter;
+    };
+    query?: {
+        /**
+         * Include the password if authorized.
+         */
+        include?: ClientUpdateServerDatabaseRemoteIncludeQueryParameter;
+    };
+    url: '/api/client/servers/{server_uuid}/databases/{database_id}';
+};
+export type ClientUpdateServerDatabaseRemoteErrors = {
+    /**
+     * Authentication credentials were missing or invalid.
+     */
+    401: ErrorEnvelope;
+    /**
+     * The API key does not have permission to perform this action.
+     */
+    403: ErrorEnvelope;
+    /**
+     * The requested resource could not be found.
+     */
+    404: ErrorEnvelope;
+    /**
+     * The submitted data is invalid.
+     */
+    422: ValidationErrorEnvelope;
+};
+export type ClientUpdateServerDatabaseRemoteError = ClientUpdateServerDatabaseRemoteErrors[keyof ClientUpdateServerDatabaseRemoteErrors];
+export type ClientUpdateServerDatabaseRemoteResponses = {
+    /**
+     * Database connection restriction updated.
+     */
+    200: ClientServerDatabaseResource;
+};
+export type ClientUpdateServerDatabaseRemoteResponse = ClientUpdateServerDatabaseRemoteResponses[keyof ClientUpdateServerDatabaseRemoteResponses];
 export type ClientListFilesData = {
     body?: never;
     path: {

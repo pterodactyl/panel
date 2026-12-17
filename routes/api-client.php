@@ -111,6 +111,7 @@ Route::group([
             ->post('/', [DatabaseController::class, 'store']);
         Route::post('/{database}/rotate-password', [DatabaseController::class, 'rotatePassword']);
         Route::delete('/{database}', [DatabaseController::class, 'delete']);
+        Route::patch('/{database}', [DatabaseController::class, 'updateRemote']);
     });
 
     Route::group(['prefix' => '/files'], function (): void {

@@ -4,10 +4,12 @@ import {
     createServerDatabaseInput,
     deleteServerDatabaseInput,
     rotateServerDatabasePasswordInput,
+    updateDatabaseRemoteInput,
     useCreateServerDatabase,
     useDeleteServerDatabase,
     useRotateDatabasePassword,
     useServerDatabases,
+    useUpdateDatabaseRemote,
     type ServerDatabase,
 } from '@/api/server/databases/queries';
 import { useCurrentServer } from '@/api/server/queries';
@@ -40,6 +42,7 @@ export interface ServerDatabasesModel {
         readonly create: boolean;
         /** Rotating passwords. */
         readonly update: boolean;
+        readonly updateRemote: boolean;
         readonly delete: boolean;
         readonly viewPassword: boolean;
     };
@@ -56,6 +59,7 @@ export interface ServerDatabasesModel {
     readonly actions: {
         /** An empty `connectionsFrom` allows connections from anywhere. */
         readonly create: (database: { readonly name: string; readonly connectionsFrom: string }) => Promise<void>;
+        readonly updateRemote: (id: string, remote: string) => Promise<void>;
         readonly rotatePassword: (id: string) => Promise<void>;
         /** Delete without a confirmation; ask the user first. */
         readonly remove: (id: string) => Promise<void>;
@@ -92,7 +96,7 @@ function validateName(value: string): string | undefined {
 }
 
 const validateConnectionsFrom = (value: string): string | undefined =>
-    /^[\w\-/.%:]*$/.test(value) ? undefined : 'A valid host address must be provided.';
+    value.length <= 191 && /^[\w\-/.%:]*$/.test(value) ? undefined : 'A valid host address must be provided.';
 
 function databaseItem({ attributes }: ServerDatabase): ServerDatabaseItem {
     const endpoint = `${attributes.host.address}:${attributes.host.port}`;
@@ -127,14 +131,16 @@ function useServerDatabasesModel(): ServerDatabasesModel {
     const { server, query } = useDatabasesQuery();
     const uuid = server?.attributes.uuid ?? '';
     const limit = server?.attributes.feature_limits.databases ?? 0;
-    const [create, update, remove, viewPassword] = usePermissions([
+    const [create, update, updateRemote, remove, viewPassword] = usePermissions([
         'database.create',
         'database.update',
+        'database.update_remote',
         'database.delete',
         'database.view_password',
     ]);
     const { mutateAsync: createDatabase } = useCreateServerDatabase();
     const { mutateAsync: rotatePassword, isPending: rotating, variables: rotated } = useRotateDatabasePassword();
+    const { mutateAsync: changeRemote } = useUpdateDatabaseRemote();
     const { mutateAsync: deleteDatabase } = useDeleteServerDatabase();
     const listed = query.data?.data ?? noDatabases;
     const rotatingId = rotating ? (rotated?.path.database_id ?? null) : null;
@@ -146,7 +152,7 @@ function useServerDatabasesModel(): ServerDatabasesModel {
             databases,
             loading: !databases.length && query.isLoading,
             limit,
-            permissions: { create, update, delete: remove, viewPassword },
+            permissions: { create, update, updateRemote, delete: remove, viewPassword },
             canCreate: create && limit > 0 && databases.length < limit,
             rotating: rotatingId ? [rotatingId] : [],
             validate: { name: validateName, connectionsFrom: validateConnectionsFrom },
@@ -155,6 +161,9 @@ function useServerDatabasesModel(): ServerDatabasesModel {
                     await createDatabase(
                         createServerDatabaseInput(uuid, { databaseName: name, connectionsFrom: connectionsFrom || '%' })
                     );
+                },
+                updateRemote: async (id, remote) => {
+                    await changeRemote(updateDatabaseRemoteInput(uuid, id, remote));
                 },
                 rotatePassword: async (id) => {
                     await rotatePassword(rotateServerDatabasePasswordInput(uuid, id));
@@ -174,6 +183,8 @@ function useServerDatabasesModel(): ServerDatabasesModel {
         limit,
         create,
         update,
+        updateRemote,
+        changeRemote,
         remove,
         viewPassword,
         rotatingId,
@@ -202,11 +213,11 @@ const databasesFixture = (options: Partial<ServerDatabasesModel> = {}): ServerDa
     databases: [database('survival'), database('stats', { connectionsFrom: '10.0.0.%' })],
     loading: false,
     limit: 3,
-    permissions: { create: true, update: true, delete: true, viewPassword: true },
+    permissions: { create: true, update: true, updateRemote: true, delete: true, viewPassword: true },
     canCreate: true,
     rotating: [],
     validate: { name: validateName, connectionsFrom: validateConnectionsFrom },
-    actions: { create: resolved, rotatePassword: resolved, remove: resolved },
+    actions: { create: resolved, updateRemote: resolved, rotatePassword: resolved, remove: resolved },
     ...options,
 });
 
@@ -224,7 +235,13 @@ implementViews({
             noLimit: () => databasesFixture({ databases: [], limit: 0, canCreate: false }),
             readOnly: () =>
                 databasesFixture({
-                    permissions: { create: false, update: false, delete: false, viewPassword: false },
+                    permissions: {
+                        create: false,
+                        update: false,
+                        updateRemote: false,
+                        delete: false,
+                        viewPassword: false,
+                    },
                     canCreate: false,
                     databases: [database('survival', { password: null })],
                 }),

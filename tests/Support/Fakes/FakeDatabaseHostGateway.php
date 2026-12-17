@@ -64,6 +64,14 @@ class FakeDatabaseHostGateway extends DatabaseHostGateway
         return true;
     }
 
+    public function renameUser(string $username, string $from, string $to): bool
+    {
+        $this->calls[] = ['method' => 'renameUser', 'args' => [$username, $from, $to]];
+        $this->maybeThrow('renameUser');
+
+        return true;
+    }
+
     public function assignUserToDatabase(string $database, string $username, string $remote): bool
     {
         $this->calls[] = ['method' => 'assignUserToDatabase', 'args' => [$database, $username, $remote]];

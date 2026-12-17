@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { AxiosAdapter } from 'axios';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import http from '@/api/http';
+import { notifyHttpError } from '@/plugins/notifications';
 import { serverDatabasesQueryOptions, type ServerDatabase } from '@/api/server/databases/queries';
 import { createExtensionTestHost, createTestServer, type ExtensionTestHost } from '@/sdk/testing';
 import { View } from '../View';
@@ -32,10 +33,18 @@ beforeEach(() => {
     portal = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'modal-portal' }));
     http.defaults.adapter = (async (config) => {
         const url = new URL(config.url!, 'https://panel.test');
-        const body = config.data ? (JSON.parse(String(config.data)) as { database?: string }) : undefined;
+        const body = config.data
+            ? (JSON.parse(String(config.data)) as { database?: string; remote?: string })
+            : undefined;
 
         requests.push({ method: config.method!, path: url.pathname, body });
-        const data = body?.database ? database('new', body.database) : database('survival', 'survival', 'rotated');
+        const data = body?.database
+            ? database('new', body.database)
+            : database('survival', 'survival', config.method === 'patch' ? 'secret' : 'rotated');
+
+        if (body?.remote) {
+            data.attributes.connections_from = body.remote;
+        }
 
         return { config, headers: {}, status: 200, statusText: 'OK', data: config.method === 'delete' ? '' : data };
     }) satisfies AxiosAdapter;
@@ -120,6 +129,7 @@ it('hides what the user may not do', async () => {
 
     const dialog = await screen.findByRole('dialog');
 
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(within(dialog).queryByText('Password')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Rotate Password' })).not.toBeInTheDocument();
 });
@@ -128,4 +138,60 @@ it('explains a database limit of zero', async () => {
     await renderDatabases([], { limit: 0 });
 
     expect(screen.getByText("Databases can't be created because this server's database limit is 0.")).toBeVisible();
+});
+
+async function editConnections() {
+    await renderDatabases([database('survival', 'survival')], {
+        permissions: ['database.read', 'database.update_remote'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'View s1_survival connection details' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(dialog.queryByRole('button', { name: 'Rotate Password' })).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Edit' }));
+
+    return dialog;
+}
+
+it('edits the allowed host in place and updates the list', async () => {
+    const dialog = await editConnections();
+    const field = dialog.getByLabelText('Connections from');
+
+    expect(field).toHaveValue('%');
+    fireEvent.change(field, { target: { value: '10.0.0.%' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('10.0.0.%')).toBeVisible();
+    expect(await dialog.findByRole('button', { name: 'Edit' })).toBeVisible();
+    expect(dialog.getByLabelText('Connections from')).toHaveValue('10.0.0.%');
+    expect(requests).toEqual([
+        { method: 'patch', path: expect.stringMatching(/databases\/survival$/), body: { remote: '10.0.0.%' } },
+    ]);
+});
+
+it('prevents accidental unrestricted access and discards cancelled edits', async () => {
+    const dialog = await editConnections();
+    const field = dialog.getByLabelText('Connections from');
+
+    fireEvent.change(field, { target: { value: '' } });
+    expect(await dialog.findByText('Enter a host or % to allow connections from anywhere.')).toBeVisible();
+    fireEvent.change(field, { target: { value: 'bad host' } });
+    expect(await dialog.findByText('A valid host address must be provided.')).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Edit' }));
+    expect(dialog.getByLabelText('Connections from')).toHaveValue('%');
+    expect(requests).toHaveLength(0);
+});
+
+it('keeps the draft and the original list value when saving fails', async () => {
+    const dialog = await editConnections();
+
+    http.defaults.adapter = async () => {
+        throw new Error('Host unavailable');
+    };
+
+    fireEvent.change(dialog.getByLabelText('Connections from'), { target: { value: 'app.example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(notifyHttpError).toHaveBeenCalled());
+    expect(dialog.getByLabelText('Connections from')).toHaveValue('app.example.com');
+    expect(screen.getByText('%')).toBeInTheDocument();
 });

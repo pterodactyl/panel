@@ -24,6 +24,7 @@ export interface ServerDatabasesModel {
         readonly create: boolean;
         /** Rotating passwords. */
         readonly update: boolean;
+        readonly updateRemote: boolean;
         readonly delete: boolean;
         readonly viewPassword: boolean;
     };
@@ -43,6 +44,7 @@ export interface ServerDatabasesModel {
             readonly name: string;
             readonly connectionsFrom: string;
         }) => Promise<void>;
+        readonly updateRemote: (id: string, remote: string) => Promise<void>;
         readonly rotatePassword: (id: string) => Promise<void>;
         /** Delete without a confirmation; ask the user first. */
         readonly remove: (id: string) => Promise<void>;

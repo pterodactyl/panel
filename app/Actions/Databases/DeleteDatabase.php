@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Actions\Databases;
 
+use Illuminate\Support\Facades\DB;
 use Pterodactyl\Contracts\Databases\DeletesDatabases;
 use Pterodactyl\Extensions\DynamicDatabaseConnection;
 use Pterodactyl\Facades\Activity;
@@ -19,13 +20,18 @@ final readonly class DeleteDatabase implements DeletesDatabases
 
     public function delete(Database $database): ?bool
     {
-        $this->dynamic->set('dynamic', $database->relationLoaded('host') ? $database->host : $database->database_host_id);
+        $deleted = DB::transaction(function () use ($database): ?bool {
+            // Server deletion already locked and removed the row before handing us the account.
+            $remote = $database->exists
+                ? $database->newQuery()->whereKey($database->getKey())->lockForUpdate()->firstOrFail()->remote
+                : $database->remote;
+            $this->dynamic->set('dynamic', $database->relationLoaded('host') ? $database->host : $database->database_host_id);
+            $this->gateway->dropDatabase($database->database);
+            $this->gateway->dropUser($database->username, $remote);
+            $this->gateway->flush();
 
-        $this->gateway->dropDatabase($database->database);
-        $this->gateway->dropUser($database->username, $database->remote);
-        $this->gateway->flush();
-
-        $deleted = $database->delete();
+            return $database->delete();
+        });
 
         Activity::event('server:database.delete')->subject($database->server, $database)->property('name', $database->database)->log();
 

@@ -102,6 +102,7 @@ class Permission extends Model
                 'read' => 'Allows a user to view the database associated with this server.',
                 'update' => 'Allows a user to rotate the password on a database instance. If the user does not have the view_password permission they will not see the updated password.',
                 'delete' => 'Allows a user to remove a database instance from this server.',
+                'update_remote' => 'Allows a user to change which hosts can connect to a database, including allowing connections from anywhere.',
                 'view_password' => 'Allows a user to view the password associated with a database instance for this server.',
             ],
         ],

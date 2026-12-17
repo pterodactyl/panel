@@ -13,6 +13,7 @@ use Knuckles\Scribe\Attributes\Subgroup;
 use Pterodactyl\Contracts\Databases\DeletesDatabases;
 use Pterodactyl\Contracts\Databases\DeploysServerDatabases;
 use Pterodactyl\Contracts\Databases\RotatesDatabasePasswords;
+use Pterodactyl\Contracts\Databases\UpdatesDatabaseRemotes;
 use Pterodactyl\Exceptions\Service\Database\DatabaseClientFeatureNotEnabledException;
 use Pterodactyl\Exceptions\Service\Database\TooManyDatabasesException;
 use Pterodactyl\Extensions\Scribe\Attributes\ResponseFromResource;
@@ -21,6 +22,7 @@ use Pterodactyl\Http\Requests\Api\Client\Servers\Databases\DeleteDatabaseRequest
 use Pterodactyl\Http\Requests\Api\Client\Servers\Databases\GetDatabasesRequest;
 use Pterodactyl\Http\Requests\Api\Client\Servers\Databases\RotatePasswordRequest;
 use Pterodactyl\Http\Requests\Api\Client\Servers\Databases\StoreDatabaseRequest;
+use Pterodactyl\Http\Requests\Api\Client\Servers\Databases\UpdateDatabaseRemoteRequest;
 use Pterodactyl\Http\Resources\Api\ApiResourceCollection;
 use Pterodactyl\Http\Resources\Api\Client\DatabaseResource;
 use Pterodactyl\Models\Database;
@@ -28,7 +30,7 @@ use Pterodactyl\Models\Server;
 use Throwable;
 
 #[Group('Client API', 'Endpoints authenticated as a panel user using a client API token.')]
-#[Subgroup('Server Databases', 'Create, list, rotate, and delete databases for an accessible server.')]
+#[Subgroup('Server Databases', 'Create, list, update, and delete databases for an accessible server.')]
 class DatabaseController extends ClientApiController
 {
     private const array DATABASE_LIMIT_ERROR = [
@@ -68,6 +70,14 @@ class DatabaseController extends ClientApiController
         $database = $deployDatabase->deploy($server, $request->actionInput());
 
         return DatabaseResource::make($database)->withIncludes('password');
+    }
+
+    #[Endpoint('Update server database remote', 'Changes the host pattern allowed to connect to this database. Use % to allow connections from anywhere.')]
+    #[QueryParam('include', 'string', 'Include the password if authorized.', required: false, example: 'password', enum: ['password'])]
+    #[ResponseFromResource(DatabaseResource::class, Database::class, description: 'Database connection restriction updated.', resourceKey: 'server_database')]
+    public function updateRemote(UpdateDatabaseRemoteRequest $request, UpdatesDatabaseRemotes $action, Server $server, Database $database): DatabaseResource
+    {
+        return DatabaseResource::make($action->update($database, $request->string('remote')->toString()));
     }
 
     /**

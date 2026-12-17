@@ -70,6 +70,7 @@ return [
         ],
         'database' => [
             'create' => 'Created new database :name',
+            'update-remote' => 'Changed the allowed connections for :name from :old to :new',
             'rotate-password' => 'Password rotated for database :name',
             'delete' => 'Deleted database :name',
         ],
