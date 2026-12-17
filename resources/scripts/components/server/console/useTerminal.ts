@@ -377,6 +377,14 @@ const openTerminal = (
     term.loadAddon(new WebLinksAddon(term, new OSC8LinkProvider(term)));
     term.loadAddon(new ConsoleSelectionAddon(term));
 
+    const selectionManager = Reflect.get(term, 'selectionManager') as
+        | { copyToClipboard: (text: string) => Promise<void> }
+        | undefined;
+
+    if (selectionManager) {
+        selectionManager.copyToClipboard = async () => {};
+    }
+
     unlockFitResize(fit);
     preserveScrollPositionOnWrite(term);
     adjustRendering(term);

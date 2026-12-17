@@ -11,9 +11,8 @@ type GestureTerminal = Pick<
     | 'clearSelection'
     | 'cols'
     | 'element'
-    | 'getScrollbackLength'
+    | 'getSelection'
     | 'getSelectionPosition'
-    | 'getViewportY'
     | 'hasSelection'
     | 'renderer'
     | 'rows'
@@ -176,6 +175,13 @@ export class TouchGestureAddon implements ITerminalAddon {
             this.tapTimer = undefined;
             this.resetTaps();
 
+            if (this.terminal.hasSelection() && this.isInsideSelection(x, y)) {
+                this.copySelection();
+                this.terminal.clearSelection();
+
+                return;
+            }
+
             if (this.terminal.hasSelection()) {
                 this.terminal.clearSelection();
             }
@@ -223,6 +229,33 @@ export class TouchGestureAddon implements ITerminalAddon {
         this.synth(canvas, 'contextmenu', this.lastX, this.lastY);
     };
 
+    private copySelection() {
+        const text = this.terminal.getSelection();
+
+        if (!text) {
+            return;
+        }
+
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(text).catch(() => this.fallbackCopy(text));
+
+            return;
+        }
+
+        this.fallbackCopy(text);
+    }
+
+    private fallbackCopy(text: string) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        textarea.remove();
+    }
+
     private isInsideSelection(clientX: number, clientY: number) {
         const canvas = this.canvas();
         const position = this.terminal.getSelectionPosition();
@@ -240,7 +273,7 @@ export class TouchGestureAddon implements ITerminalAddon {
         }
 
         const col = Math.floor((clientX - rect.left) / cellWidth);
-        const row = this.terminal.getScrollbackLength() + Math.floor((clientY - rect.top) / cellHeight) - Math.floor(this.terminal.getViewportY());
+        const row = Math.floor((clientY - rect.top) / cellHeight);
         const firstRow = Math.min(position.start.y, position.end.y);
         const lastRow = Math.max(position.start.y, position.end.y);
         const firstCol = position.start.y <= position.end.y ? position.start.x : position.end.x;
