@@ -8,6 +8,7 @@ import {
     clientListServerDatabasesOptions,
     clientListServerDatabasesQueryKey,
     clientRotateServerDatabasePasswordMutation,
+    clientUpdateServerDatabaseRemoteMutation,
 } from '@/api/generated/@tanstack/react-query.gen';
 import type {
     ClientCreateServerDatabaseData,
@@ -16,6 +17,7 @@ import type {
     ClientListServerDatabasesResponse,
     ClientRotateServerDatabasePasswordData,
     ClientServerDatabaseResource,
+    ClientUpdateServerDatabaseRemoteData,
     Options,
 } from '@/api/generated';
 import { notifyHttpError } from '@/plugins/notifications';
@@ -44,6 +46,16 @@ export const rotateServerDatabasePasswordInput = (
     databaseId: string
 ): Options<ClientRotateServerDatabasePasswordData> => ({
     path: { server_uuid: uuid, database_id: databaseId },
+    query: { include: 'password' },
+});
+
+export const updateDatabaseRemoteInput = (
+    uuid: string,
+    databaseId: string,
+    remote: string
+): Options<ClientUpdateServerDatabaseRemoteData> => ({
+    path: { server_uuid: uuid, database_id: databaseId },
+    body: { remote },
     query: { include: 'password' },
 });
 
@@ -125,5 +137,18 @@ export const useRotateDatabasePassword = () => {
             });
         },
         onError: (error) => notifyHttpError(error, 'Unable to rotate database password'),
+    });
+};
+
+export const useUpdateDatabaseRemote = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        ...clientUpdateServerDatabaseRemoteMutation(),
+        onSuccess: async (database, { path }) => {
+            await upsertDatabase(queryClient, path.server_uuid, database);
+            toast.success('Database connections updated');
+        },
+        onError: (error) => notifyHttpError(error, 'Unable to update database connections'),
     });
 };

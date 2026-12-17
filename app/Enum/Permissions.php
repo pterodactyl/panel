@@ -104,6 +104,7 @@ enum Permissions: string
     case DatabaseRead = 'database.read';
     case DatabaseCreate = 'database.create';
     case DatabaseUpdate = 'database.update';
+    case DatabaseUpdateRemote = 'database.update_remote';
     case DatabaseDelete = 'database.delete';
     case DatabaseViewPassword = 'database.view_password';
 

@@ -48,6 +48,15 @@ class DatabaseHostGateway
         return $this->run($statement);
     }
 
+    public function renameUser(string $username, string $from, string $to): bool
+    {
+        return $this->run(sprintf(
+            'RENAME USER %s TO %s',
+            $this->account($username, $from),
+            $this->account($username, $to),
+        ));
+    }
+
     /**
      * Give a user access to a database.
      */

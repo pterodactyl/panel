@@ -133,3 +133,26 @@ function login(string $username, string $password, string $database): Connection
 
     return DB::connection(LOGIN_CONNECTION);
 }
+
+test('changing the allowed host preserves the password, grants, connection limit and data', function (): void {
+    $suffix = Str::lower(Str::random(8));
+    $database = createHostDatabase($this, 'r_'.$suffix);
+    $username = 'u_'.$suffix;
+    $password = Str::random(24);
+    $connection = DB::connection(DatabaseHostGateway::DEFAULT_CONNECTION_NAME);
+    $remote = Str::afterLast((string) $connection->scalar('SELECT USER()'), '@');
+
+    $this->gateway->createUser($username, '192.0.2.%', $password, 5);
+    $this->users[] = [$username, '192.0.2.%'];
+    $this->gateway->assignUserToDatabase($database, $username, '192.0.2.%');
+    $connection->statement("CREATE TABLE `{$database}`.`items` (id INT)");
+    $connection->statement("INSERT INTO `{$database}`.`items` VALUES (42)");
+
+    expect($this->gateway->renameUser($username, '192.0.2.%', $remote))->toBeTrue();
+    $this->gateway->flush();
+    $this->users[] = [$username, $remote];
+
+    expect(login($username, $password, $database)->scalar('SELECT id FROM items'))->toEqual(42)
+        ->and($connection->scalar('SELECT COUNT(*) FROM mysql.user WHERE User = ?', [$username]))->toEqual(1)
+        ->and($connection->scalar('SELECT max_user_connections FROM mysql.user WHERE User = ? AND Host = ?', [$username, $remote]))->toEqual(5);
+});

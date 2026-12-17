@@ -25,13 +25,13 @@ final readonly class RotateDatabasePassword implements RotatesDatabasePasswords
         $password = Utilities::randomStringWithSpecialCharacters(24);
 
         DB::transaction(function () use ($database, $password): void {
-            $database->newQuery()->whereKey($database->getKey())->lockForUpdate()->firstOrFail();
+            $remote = $database->newQuery()->whereKey($database->getKey())->lockForUpdate()->firstOrFail()->remote;
             $database->update(['password' => Crypt::encrypt($password)]);
 
             $this->dynamic->set('dynamic', $database->database_host_id);
-            $this->gateway->dropUser($database->username, $database->remote);
-            $this->gateway->createUser($database->username, $database->remote, $password, $database->max_connections);
-            $this->gateway->assignUserToDatabase($database->database, $database->username, $database->remote);
+            $this->gateway->dropUser($database->username, $remote);
+            $this->gateway->createUser($database->username, $remote, $password, $database->max_connections);
+            $this->gateway->assignUserToDatabase($database->database, $database->username, $remote);
             $this->gateway->flush();
         });
 

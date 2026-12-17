@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Database, Eye } from 'lucide-react';
 import {
     actionsColumn,
@@ -181,6 +181,74 @@ function DeleteDatabaseDialog({ model, database, open, onClose }: DatabaseDialog
     );
 }
 
+function ConnectionsFrom({ model, database }: Pick<DatabaseDialogProps, 'model' | 'database'>) {
+    const [editing, setEditing] = useState(false);
+    const form = useAppForm({
+        defaultValues: { remote: database.connectionsFrom },
+        onSubmit: async ({ value }) => {
+            try {
+                await model.actions.updateRemote(database.id, value.remote);
+                setEditing(false);
+            } catch {
+                // Keep the draft available for retry. Core reports the error.
+            }
+        },
+    });
+
+    if (!editing || !model.permissions.updateRemote) {
+        return (
+            <>
+                <Label htmlFor='database_remote'>Connections from</Label>
+                <div className='flex items-center gap-2'>
+                    <Input id='database_remote' type='text' readOnly value={database.connectionsFrom} />
+                    {model.permissions.updateRemote && (
+                        <Button
+                            size='small'
+                            isSecondary
+                            onClick={() => {
+                                form.reset({ remote: database.connectionsFrom });
+                                setEditing(true);
+                            }}
+                        >
+                            Edit
+                        </Button>
+                    )}
+                </div>
+            </>
+        );
+    }
+
+    return (
+        <Form form={form} className='m-0'>
+            <form.AppField
+                name='remote'
+                validators={{
+                    onChange: ({ value }) =>
+                        value
+                            ? model.validate.connectionsFrom(value)
+                            : 'Enter a host or % to allow connections from anywhere.',
+                }}
+            >
+                {(field) => (
+                    <field.TextField
+                        id='database_remote'
+                        label='Connections from'
+                        description='Enter an IP address, hostname or pattern such as 10.0.0.%. Use % to allow connections from anywhere.'
+                    />
+                )}
+            </form.AppField>
+            <div className='mt-3 flex justify-end gap-2'>
+                <Button type='button' size='small' isSecondary onClick={() => setEditing(false)}>
+                    Cancel
+                </Button>
+                <form.AppForm>
+                    <form.SubmitButton size='small'>Save</form.SubmitButton>
+                </form.AppForm>
+            </div>
+        </Form>
+    );
+}
+
 function ConnectionDialog({ model, database, open, onClose }: DatabaseDialogProps) {
     return (
         <Dialog open={open} title='Database connection details' onClose={onClose}>
@@ -190,10 +258,7 @@ function ConnectionDialog({ model, database, open, onClose }: DatabaseDialogProp
                     <Input type='text' readOnly value={database.endpoint} />
                 </CopyOnClick>
             </div>
-            <div className='mt-6'>
-                <Label>Connections from</Label>
-                <Input type='text' readOnly value={database.connectionsFrom} />
-            </div>
+            <div className='mt-6'>{open && <ConnectionsFrom model={model} database={database} />}</div>
             <div className='mt-6'>
                 <Label>Username</Label>
                 <CopyOnClick text={database.username}>

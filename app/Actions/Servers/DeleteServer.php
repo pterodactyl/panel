@@ -46,7 +46,7 @@ final class DeleteServer implements DeletesServers
         // The remote databases are dropped only after the Panel records are gone. Dropping
         // them inside the transaction could not be undone if the deletion later rolled back.
         $databases = DB::transaction(function () use ($server): Collection {
-            $databases = $server->loadMissing('databases.host')->databases;
+            $databases = $server->databases()->with('host')->lockForUpdate()->get();
             // Each database keeps its server, which the drop below logs against once the row is gone.
             foreach ($databases as $database) {
                 $database->setRelation('server', $server)->delete();
