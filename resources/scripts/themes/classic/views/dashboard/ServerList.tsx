@@ -37,7 +37,7 @@ function ServerRow({ item, className }: { item: ServerListItem; className?: stri
         >
             <Slot name='dashboard.serverRow.before' data={server} />
             <div className='col-span-12'>
-                <View name='dashboard.serverCard' server={server} />
+                <View name='dashboard.serverCard' server={server} item={item} />
             </div>
             <Slot name='dashboard.serverRow.metrics.after' data={server} />
             <Slot name='dashboard.serverRow.after' data={server} />

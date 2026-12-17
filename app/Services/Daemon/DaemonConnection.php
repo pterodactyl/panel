@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pterodactyl\Services\Daemon;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\App;
@@ -26,16 +27,21 @@ final readonly class DaemonConnection
         return new self($node->getConnectionAddress(), $node->getDecryptedKey());
     }
 
-    /** @param RequestOptions $options */
-    public function request(string $method, string $path, array $options = [], bool $useStatusCode = true): Response
+    public function configure(PendingRequest $request): PendingRequest
     {
-        $request = Http::baseUrl($this->url)
+        return $request->baseUrl($this->url)
             ->withToken($this->token)
             ->acceptJson()
             ->asJson()
             ->timeout(config('pterodactyl.guzzle.timeout'))
             ->connectTimeout(config('pterodactyl.guzzle.connect_timeout'))
             ->withOptions(['verify' => App::isProduction()]);
+    }
+
+    /** @param RequestOptions $options */
+    public function request(string $method, string $path, array $options = [], bool $useStatusCode = true): Response
+    {
+        $request = $this->configure(Http::createPendingRequest());
 
         if (isset($options['body'])) {
             $request->withBody($options['body'], 'application/json');

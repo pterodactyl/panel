@@ -18,4 +18,12 @@ interface ReadsServerState
      * @throws DaemonConnectionException
      */
     public function read(Server $server): ServerState;
+
+    /**
+     * Return available readings for a dashboard page, keyed by server UUID.
+     *
+     * @param  list<Server>  $servers
+     * @return array<string, ServerState>
+     */
+    public function readMany(array $servers): array;
 }

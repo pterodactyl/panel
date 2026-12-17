@@ -44,6 +44,7 @@ use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication;
 |
 */
 Route::get('/', [ClientController::class, 'index'])->name('api:client.index');
+Route::post('/resources', [ResourceUtilizationController::class, 'batch'])->name('api:client.resources');
 Route::get('/permissions', [ClientController::class, 'permissions']);
 Route::get('/extension-progress/{extension}/{job}', [ExtensionProgressController::class, 'user'])->where('extension', '[a-z][a-z0-9-]{0,47}')->whereUuid('job')->name('api:client.extension-progress');
 

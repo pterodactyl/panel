@@ -60,3 +60,65 @@ test('wings errors are logged and returned as json to clients not requesting jso
     $this->actingAs($user)->get("/api/client/servers/{$server->uuid}/resources", ['Accept' => '*/*'])->assertStatus(Response::HTTP_BAD_GATEWAY)->assertJsonPath('errors.0.code', 'DaemonConnectionException');
     Exceptions::assertReported(DaemonConnectionException::class);
 });
+
+test('dashboard reads only accessible healthy servers and shares the individual resource cache', function () {
+    [$user, $shared] = $this->generateTestAccount([Permissions::WebsocketConnect->value]);
+    $owned = $this->createServerModel(['owner_id' => $user->id]);
+    $private = $this->createServerModel();
+    $suspended = $this->createServerModel(['owner_id' => $user->id, 'status' => 'suspended']);
+    $failed = $this->createServerModel(['owner_id' => $user->id]);
+    Http::fake([
+        "*/api/servers/$failed->uuid" => Http::response([], 502),
+        '*' => Http::response(['state' => 'running']),
+    ]);
+    $payload = ['servers' => [$owned->uuid, $shared->uuid, $private->uuid, $suspended->uuid, $failed->uuid]];
+    $this->actingAs($user)->postJson('/api/client/resources', $payload)
+        ->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath("data.$shared->uuid.attributes.current_state", 'running')
+        ->assertJsonPath("data.$owned->uuid.object", 'stats');
+    Http::assertSentCount(3);
+
+    $this->getJson("/api/client/servers/$owned->uuid/resources")->assertOk()->assertJsonPath('attributes.current_state', 'running');
+    $this->postJson('/api/client/resources', ['servers' => [$shared->uuid]])->assertOk()->assertJsonCount(1, 'data');
+    Http::assertSentCount(3);
+});
+
+test('dashboard validates the server batch before contacting Wings', function () {
+    [$user, $server] = $this->generateTestAccount();
+    Http::fake();
+    foreach ([[], ['bad'], [$server->uuid, $server->uuid], array_map(fn () => fake()->uuid(), range(1, 51))] as $servers) {
+        $this->actingAs($user)->postJson('/api/client/resources', ['servers' => $servers])->assertUnprocessable();
+    }
+    Http::assertNothingSent();
+});
+
+test('root admins can batch other servers and malformed or unreachable Wings responses do not poison the cache', function () {
+    [$admin] = $this->generateTestAccount();
+    $admin->forceFill(['root_admin' => true])->saveOrFail();
+    $server = $this->createServerModel();
+    $offline = $this->createServerModel();
+    Http::fake([
+        "*/api/servers/$offline->uuid" => Http::failedConnection(),
+        '*' => Http::sequence()->push(['utilization' => 'invalid'])->push(['state' => 'running'])->push(['state' => 'offline']),
+    ]);
+    $payload = ['servers' => [$server->uuid, $offline->uuid]];
+    $this->actingAs($admin)->postJson('/api/client/resources', $payload)->assertOk()->assertJsonCount(0, 'data');
+    $this->postJson('/api/client/resources', $payload)->assertOk()->assertJsonPath("data.$server->uuid.attributes.current_state", 'running');
+    $this->travel(21)->seconds();
+    $this->postJson('/api/client/resources', $payload)->assertOk()->assertJsonPath("data.$server->uuid.attributes.current_state", 'offline');
+});
+
+test('a full dashboard page reuses the single-server cache and does not fetch again on reload', function () {
+    [$user, $first] = $this->generateTestAccount();
+    $servers = [$first->uuid];
+    for ($i = 1; $i < 50; $i++) {
+        $servers[] = $this->createServerModel(['owner_id' => $user->id, 'node_id' => $first->node_id])->uuid;
+    }
+
+    Http::fake(['*' => Http::response(['state' => 'running'])]);
+    $this->actingAs($user)->getJson("/api/client/servers/$first->uuid/resources")->assertOk();
+    $this->postJson('/api/client/resources', ['servers' => $servers])->assertOk()->assertJsonCount(50, 'data');
+    Http::assertSentCount(50);
+    $this->postJson('/api/client/resources', ['servers' => $servers])->assertOk()->assertJsonCount(50, 'data');
+    Http::assertSentCount(50);
+});

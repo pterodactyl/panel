@@ -90,6 +90,7 @@ declare module './registry' {
     interface ViewInputs {
         'dashboard.serverCard': {
             readonly server: Server;
+            readonly item?: ServerListItem;
         };
         'dashboard.serverCard.identity': {
             readonly model: ServerCardModel;

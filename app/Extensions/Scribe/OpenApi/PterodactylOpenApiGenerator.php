@@ -173,6 +173,13 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
             'AuthPasswordResetEmailResponse' => $this->authPasswordResetEmailResponseSchema(),
             'AuthResetPasswordResponse' => $this->authResetPasswordResponseSchema(),
             'AuthUser' => $this->authUserSchema(),
+            'ClientDashboardResourcesResponse' => [
+                'type' => 'object',
+                'required' => ['data'],
+                'properties' => [
+                    'data' => ['type' => 'object', 'additionalProperties' => ['$ref' => '#/components/schemas/ClientStatsResource']],
+                ],
+            ],
             'ClientSystemPermissionsResponse' => $this->clientSystemPermissionsSchema(),
             'ClientTwoFactorSetupResponse' => $this->clientTwoFactorSetupSchema(),
             'ErrorEnvelope' => $this->errorEnvelopeSchema(false),
@@ -922,6 +929,7 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
             'authLogin' => 'AuthLoginResponse',
             'authRequestPasswordResetEmail' => 'AuthPasswordResetEmailResponse',
             'authResetPassword' => 'AuthResetPasswordResponse',
+            'clientGetDashboardResources' => 'ClientDashboardResourcesResponse',
             'clientListServerPermissions' => 'ClientSystemPermissionsResponse',
             'clientGetTwoFactorSetup' => 'ClientTwoFactorSetupResponse',
             default => null,
