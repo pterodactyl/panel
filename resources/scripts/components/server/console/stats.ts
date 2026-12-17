@@ -1,10 +1,11 @@
-import { isFiniteNumber, isObject } from '@/lib/objects';
+import { isFiniteNumber, isObject, isString } from '@/lib/objects';
 
 export interface ServerStatsPayload {
     cpu_absolute: number;
     memory_bytes: number;
     disk_bytes: number;
     uptime?: number;
+    timezone?: string;
     network: {
         rx_bytes: number;
         tx_bytes: number;
@@ -33,7 +34,8 @@ const isServerStatsPayload = <T>(value: T): value is T & ServerStatsPayload => {
         isFiniteNumber(value.memory_bytes) &&
         'disk_bytes' in value &&
         isFiniteNumber(value.disk_bytes) &&
-        hasValidUptime(value)
+        hasValidUptime(value) &&
+        (!('timezone' in value) || isString(value.timezone))
     );
 };
 

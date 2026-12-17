@@ -15,6 +15,7 @@ import { useExtensionCallback } from '@/extensions/context';
 import { cn as mergeClasses } from '@/lib/cn';
 import { hasPermission } from '@/plugins/usePermissions';
 import useWebsocketEvent from '@/plugins/useWebsocketEvent';
+import { useServerStore } from '@/state/server';
 import type { ConfiguredExtensionContext, ExtensionConfig, ExtensionDefinition, ServerWebsocketEvent } from './index';
 
 /** Joins class names; a later Tailwind utility replaces an earlier one of the same kind, prefixes included. */
@@ -28,6 +29,11 @@ export function useCurrentUser(): SdkUser {
 
 export function useSiteSettings(): SdkSiteSettings {
     return usePanelSettings();
+}
+
+/** The container timezone configured by Wings, if supplied in the server's stats. */
+export function useServerTimezone(): string | undefined {
+    return useServerStore((state) => state.stats.current.timezone);
 }
 
 export function useCurrentServer<TData = SdkServer>(select?: (server: SdkServer) => TData): TData | undefined {

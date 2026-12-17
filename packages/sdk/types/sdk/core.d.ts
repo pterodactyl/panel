@@ -7,6 +7,8 @@ import type { ConfiguredExtensionContext, ExtensionConfig, ExtensionDefinition, 
 export declare function cn(...classes: (string | false | null | undefined)[]): string;
 export declare function useCurrentUser(): SdkUser;
 export declare function useSiteSettings(): SdkSiteSettings;
+/** The container timezone configured by Wings, if supplied in the server's stats. */
+export declare function useServerTimezone(): string | undefined;
 export declare function useCurrentServer<TData = SdkServer>(select?: (server: SdkServer) => TData): TData | undefined;
 export declare function useCurrentServerPermissions(): string[];
 /** Identity helper giving extension entrypoints full typing: `export default definePterodactylExtension({...})`. */

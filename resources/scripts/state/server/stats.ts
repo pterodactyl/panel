@@ -11,6 +11,7 @@ export interface ServerStatsSample {
     readonly tx: number;
     /** Milliseconds since the server started. */
     readonly uptime: number;
+    readonly timezone?: string;
 }
 
 export interface ServerStatsStore {
@@ -43,6 +44,7 @@ export const createStats = (set: ServerSet): ServerStatsStore => ({
                     rx: payload.network.rx_bytes,
                     tx: payload.network.tx_bytes,
                     uptime: payload.uptime || 0,
+                    timezone: payload.timezone,
                 },
                 graphs: {
                     cpu: appendChartPoint(stats.graphs.cpu, { t, value: chartValue(payload.cpu_absolute) }),

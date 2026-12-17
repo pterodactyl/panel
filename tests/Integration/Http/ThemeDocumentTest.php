@@ -77,6 +77,14 @@ function themePayload(TestResponse $response): array
     return json_decode($matches[1] ?? 'null', true, flags: JSON_THROW_ON_ERROR)['theme'];
 }
 
+test('the panel publishes the timezone used for cron schedules', function (): void {
+    config()->set('app.timezone', 'Europe/Amsterdam');
+    $response = $this->actingAs(User::factory()->create())->get('/')->assertOk();
+    preg_match('/window\.SiteConfiguration = (.+?);\s*<\/script>/s', (string) $response->getContent(), $matches);
+
+    expect(json_decode($matches[1] ?? 'null', true, flags: JSON_THROW_ON_ERROR)['timezone'])->toBe('Europe/Amsterdam');
+});
+
 test('guests get the classic theme with the panel stylesheet and a zoomable viewport', function (): void {
     $response = $this->get('/auth/login')->assertOk()
         ->assertSee('<html lang="en" class="dark" data-theme="classic" >', false)

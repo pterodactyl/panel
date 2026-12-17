@@ -121,6 +121,7 @@ export {
     useCurrentServerUuid,
     useCurrentUser,
     useServerPermission,
+    useServerTimezone,
     useServerWebsocketEvent,
     useSiteSettings,
 } from './core';

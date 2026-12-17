@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog, Form, Switch, useAppForm, type ScheduleFormValues } from '@/sdk';
+import { Dialog, Form, Switch, useAppForm, useSiteSettings, type ScheduleFormValues } from '@/sdk';
 import ScheduleCheatsheet from './ScheduleCheatsheet';
 
 interface Props {
@@ -19,6 +19,7 @@ const cronFieldsClass = [
 ].join(' ');
 
 function ScheduleForm({ values, editing, onSubmit, onClose }: Omit<Props, 'open'>) {
+    const { timezone } = useSiteSettings();
     const [showCheatsheet, setShowCheatsheet] = useState(false);
     const form = useAppForm({
         defaultValues: { ...values },
@@ -47,8 +48,8 @@ function ScheduleForm({ values, editing, onSubmit, onClose }: Omit<Props, 'open'
                 <form.AppField name='dayOfWeek'>{(field) => <field.TextField label='Day of week' />}</form.AppField>
             </div>
             <p className='text-muted-foreground text-xs mt-2'>
-                The schedule system supports the use of Cronjob syntax when defining when tasks should begin running.
-                Use the fields above to specify when these tasks should begin running.
+                Cron expressions use the panel timezone{timezone && <strong> ({timezone})</strong>}. Run times are shown
+                in your local timezone.
             </p>
             <div className='mt-6 bg-card border border-border shadow-inner p-4 rounded-sm'>
                 <Switch
