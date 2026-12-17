@@ -26,6 +26,11 @@ export interface ServerAllocationsModel {
     readonly canManage: boolean;
     /** `canManage`, with room left under the limit. */
     readonly canCreate: boolean;
+    /** Pending port changes for this server. Only authorized users can restart it. */
+    readonly restartNotice: {
+        readonly serverName: string;
+        readonly restart: (() => void) | null;
+    } | null;
     /** Core has already shown a toast for a rejection. */
     readonly actions: {
         /** Assigns another allocation from the node. */

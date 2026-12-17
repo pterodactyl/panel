@@ -15,6 +15,8 @@ export interface ServerStatsSample {
 
 export interface ServerStatsStore {
     current: ServerStatsSample;
+    /** Estimated start time in Unix milliseconds, when Wings reports uptime. */
+    startedAt: number | null;
     /** Rolling samples for the graphs, `t` being a performance.now() timestamp. */
     graphs: ServerGraphs;
     /** Network totals of the previous report, which traffic per sample is measured from; -1 before one. */
@@ -30,12 +32,14 @@ const delta = (total: number, previous: number) => (previous < 0 ? 0 : Math.max(
 
 export const createStats = (set: ServerSet): ServerStatsStore => ({
     current: emptyStatsSample,
+    startedAt: null,
     graphs: emptyGraphs,
     totals: { tx: -1, rx: -1 },
     push: (payload, t) =>
         set(({ stats }) => ({
             stats: {
                 ...stats,
+                startedAt: payload.uptime ? Date.now() - payload.uptime : null,
                 current: {
                     cpu: payload.cpu_absolute,
                     memory: payload.memory_bytes,
