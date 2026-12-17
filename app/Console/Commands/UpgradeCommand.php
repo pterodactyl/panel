@@ -112,7 +112,7 @@ class UpgradeCommand extends Command
             }
         }
 
-        $download = ! $skipDownload && $url !== null;
+        $download = ! $skipDownload;
         $bar = $this->output->createProgressBar($download ? 11 : 9);
         $bar->start();
 

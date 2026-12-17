@@ -30,7 +30,7 @@ class ProcessRunnableCommand extends Command
             ->whereRaw('next_run_at <= NOW()')
             ->get();
 
-        if ($schedules->count() < 1) {
+        if ($schedules->isEmpty()) {
             $this->line('There are no scheduled tasks for servers that need to be run.');
 
             return 0;

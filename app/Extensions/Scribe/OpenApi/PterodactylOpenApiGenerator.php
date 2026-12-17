@@ -515,9 +515,7 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
             }
 
             foreach ($route->methods() as $httpMethod) {
-                if (is_string($httpMethod)) {
-                    $map[$this->anonymousEndpointKey($httpMethod, $route->uri())] = true;
-                }
+                $map[$this->anonymousEndpointKey($httpMethod, $route->uri())] = true;
             }
         }
 
@@ -553,10 +551,6 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
             }
 
             foreach ($route->methods() as $httpMethod) {
-                if (! is_string($httpMethod)) {
-                    continue;
-                }
-
                 if ($httpMethod !== 'HEAD' && $httpMethod !== 'OPTIONS') {
                     $map[$this->anonymousEndpointKey($httpMethod, $route->uri())] = $resourceClass;
                 }

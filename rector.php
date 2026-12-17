@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveReturnTagIncompatibleWithNativeTypeRector;
+use Rector\DeadCode\Rector\FunctionLike\NarrowWideUnionReturnTypeRector;
 use Rector\Renaming\Rector\MethodCall\RenameMethodRector;
 use Rector\Strict\Rector\Empty_\DisallowedEmptyRuleFixerRector;
 use RectorLaravel\Rector\ArrayDimFetch\EnvVariableToEnvHelperRector;
 use RectorLaravel\Rector\Class_\AddHasFactoryToModelsRector;
+use RectorLaravel\Rector\Class_\RemoveDefaultAuthorizeTrueFromFormRequestRector;
 use RectorLaravel\Rector\ClassMethod\MakeModelAttributesAndScopesProtectedRector;
+use RectorLaravel\Rector\ClassMethod\RelationTableStringToPivotClassRector;
 use RectorLaravel\Set\LaravelSetList;
 
 return RectorConfig::configure()
@@ -51,6 +54,14 @@ return RectorConfig::configure()
         // These return tags carry project type aliases and array shapes that cannot
         // be expressed by the native array return type.
         RemoveReturnTagIncompatibleWithNativeTypeRector::class,
+        // Keeps the explicit authorize() on requests that every caller may make.
+        RemoveDefaultAuthorizeTrueFromFormRequestRector::class,
+        // A pivot class instead of the table name makes Eloquent use it as the pivot model.
+        RelationTableStringToPivotClassRector::class,
+        // fieldValue() returns its value when the check passes, so it is not never.
+        NarrowWideUnionReturnTypeRector::class => [
+            __DIR__.'/app/Services/Extensions/ExtensionSettingValueGuard.php',
+        ],
     ])
     ->withPreparedSets(
         deadCode: true,
