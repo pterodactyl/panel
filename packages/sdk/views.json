@@ -928,6 +928,8 @@
             "selected",
             "uploading",
             "readOnly",
+            "paged",
+            "limited",
             "empty",
             "loading"
         ],

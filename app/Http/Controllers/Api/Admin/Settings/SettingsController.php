@@ -44,6 +44,8 @@ class SettingsController extends AdminApiController
             'pterodactyl:client_features:allocations:enabled' => false,
             'pterodactyl:client_features:allocations:range_start' => null,
             'pterodactyl:client_features:allocations:range_end' => null,
+            'pterodactyl:files:list_pagination' => true,
+            'pterodactyl:files:list_page_size' => 250,
         ],
         'meta' => [
             'load_environment_only' => false,
@@ -86,6 +88,8 @@ class SettingsController extends AdminApiController
                 'pterodactyl:client_features:allocations:enabled' => config('pterodactyl.client_features.allocations.enabled'),
                 'pterodactyl:client_features:allocations:range_start' => config('pterodactyl.client_features.allocations.range_start'),
                 'pterodactyl:client_features:allocations:range_end' => config('pterodactyl.client_features.allocations.range_end'),
+                'pterodactyl:files:list_pagination' => config('pterodactyl.files.list_pagination'),
+                'pterodactyl:files:list_page_size' => config('pterodactyl.files.list_page_size'),
             ],
             'meta' => [
                 'load_environment_only' => config('pterodactyl.load_environment_only'),

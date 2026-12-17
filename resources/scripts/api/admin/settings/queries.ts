@@ -61,6 +61,8 @@ export interface AdvancedSettingsValues {
     allocationsRangeEnd:
         | NonNullable<AdminAdvancedSettingsBody['pterodactyl:client_features:allocations:range_end']>
         | '';
+    fileManagerPaginated: boolean;
+    fileManagerPageSize: number;
 }
 
 const adminMailSettingsBody = (values: MailSettingsValues): AdminMailSettingsBody => ({
@@ -106,6 +108,8 @@ export const updateAdminAdvancedSettingsInput = (
             values.allocationsRangeStart === '' ? null : values.allocationsRangeStart,
         'pterodactyl:client_features:allocations:range_end':
             values.allocationsRangeEnd === '' ? null : values.allocationsRangeEnd,
+        'pterodactyl:files:list_pagination': values.fileManagerPaginated ? 'true' : 'false',
+        'pterodactyl:files:list_page_size': values.fileManagerPageSize,
     },
 });
 
@@ -216,6 +220,11 @@ export const useUpdateAdminAdvancedSettings = () => {
                     enabled: body['recaptcha:enabled'] === 'true',
                     siteKey: body['recaptcha:website_key'],
                 },
+                fileManagerPaginated:
+                    body['pterodactyl:files:list_pagination'] === undefined
+                        ? settings.fileManagerPaginated
+                        : body['pterodactyl:files:list_pagination'] === 'true',
+                fileManagerPageSize: body['pterodactyl:files:list_page_size'] ?? settings.fileManagerPageSize,
             }));
             await queryClient.invalidateQueries({ queryKey: adminGetSettingsQueryKey() });
             const notification = adminSettingsUpdateToast('Advanced');

@@ -41,6 +41,8 @@ class UpdateAdvancedSettingsRequest extends AdminApiRequest
                 'between:1024,65535',
                 'gt:pterodactyl:client_features:allocations:range_start',
             ],
+            'pterodactyl:files:list_pagination' => ['sometimes', 'required', 'in:true,false'],
+            'pterodactyl:files:list_page_size' => ['sometimes', 'required', 'integer', 'between:10,1000'],
         ];
     }
 
@@ -56,6 +58,8 @@ class UpdateAdvancedSettingsRequest extends AdminApiRequest
             'pterodactyl:client_features:allocations:enabled' => 'Auto Create Allocations Enabled',
             'pterodactyl:client_features:allocations:range_start' => 'Starting Port',
             'pterodactyl:client_features:allocations:range_end' => 'Ending Port',
+            'pterodactyl:files:list_pagination' => 'File Manager Pagination',
+            'pterodactyl:files:list_page_size' => 'Files Per Page',
         ];
     }
 
@@ -83,6 +87,14 @@ class UpdateAdvancedSettingsRequest extends AdminApiRequest
 
         if ($this->filled('recaptcha:secret_key')) {
             $values['recaptcha:secret_key'] = $this->string('recaptcha:secret_key')->toString();
+        }
+
+        if ($this->has('pterodactyl:files:list_pagination')) {
+            $values['pterodactyl:files:list_pagination'] = $this->string('pterodactyl:files:list_pagination')->toString();
+        }
+
+        if ($this->has('pterodactyl:files:list_page_size')) {
+            $values['pterodactyl:files:list_page_size'] = $this->integer('pterodactyl:files:list_page_size');
         }
 
         return $values;

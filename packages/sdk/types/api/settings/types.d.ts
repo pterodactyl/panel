@@ -5,6 +5,8 @@ export interface SiteSettings {
     logo: string | null;
     locale: string;
     userAvatarsEnabled: boolean;
+    fileManagerPaginated?: boolean;
+    fileManagerPageSize?: number;
     recaptcha: {
         enabled: boolean;
         siteKey: string;
