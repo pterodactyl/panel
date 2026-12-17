@@ -1,5 +1,6 @@
-import { Badge, Button, cn, Dialog, formatDate, Spinner, SpinnerOverlay, type ScheduleSummary } from '@/sdk';
+import { Badge, Button, cn, Dialog, Spinner, SpinnerOverlay, type ScheduleSummary } from '@/sdk';
 import type { ViewProps } from '@/sdk/theme';
+import RunTime from './RunTime';
 import NewTaskButton from './NewTaskButton';
 import ScheduleCronRow from './ScheduleCronRow';
 import ScheduleDialog from './ScheduleDialog';
@@ -31,9 +32,6 @@ function StatusBadge({ schedule }: { schedule: ScheduleSummary }) {
     );
 }
 
-const RunTime = ({ at }: { at: string | null }) =>
-    at ? formatDate(at, 'MMM Do [at] h:mmA') : <span className='text-muted-foreground'>n/a</span>;
-
 /** The schedule's header, cron and actions; `children` (its tasks) render inside the box below the cron. */
 export default function ScheduleDetails({ model, className, children }: ViewProps<'server.schedule'>) {
     const { schedule, actions } = model;
@@ -48,12 +46,12 @@ export default function ScheduleDetails({ model, className, children }: ViewProp
                             {schedule.name}
                             <StatusBadge schedule={schedule} />
                         </h3>
-                        <p className='mt-1 text-sm text-foreground'>
-                            Last run at:&nbsp;
-                            <RunTime at={schedule.lastRunAt} />
-                            <span className='ml-4 pl-4 border-l-4 border-border py-px'>
-                                Next run at:&nbsp;
-                                <RunTime at={schedule.nextRunAt} />
+                        <p className='mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground'>
+                            <span>
+                                Last run (local) <RunTime at={schedule.lastRunAt} />
+                            </span>
+                            <span>
+                                Next run (local) <RunTime at={schedule.active ? schedule.nextRunAt : null} />
                             </span>
                         </p>
                     </div>

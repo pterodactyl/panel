@@ -81,6 +81,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     host?.dispose();
     host = undefined;
     http.defaults.adapter = adapter;
@@ -96,6 +97,32 @@ async function renderInServer(children: ReactNode, seed: (host: ExtensionTestHos
 }
 
 describe('server.schedules', () => {
+    it('ticks across daylight saving without changing the scheduler clock to the container zone', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-03-29T00:59:58Z'));
+        await renderInServer(<View name='page.server.schedules' />, ({ queryClient }) =>
+            queryClient.setQueryData(serverSchedulesQueryOptions(uuid).queryKey, { object: 'list', data: [] })
+        );
+        await act(() =>
+            host!.emitWebsocket(
+                'stats',
+                JSON.stringify({
+                    timezone: 'Europe/Amsterdam',
+                    cpu_absolute: 0,
+                    memory_bytes: 0,
+                    disk_bytes: 0,
+                    network: { rx_bytes: 0, tx_bytes: 0 },
+                })
+            )
+        );
+        expect(screen.getByText(/^Container/)).toHaveTextContent(/1:59:.*GMT\+1/);
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(3000);
+        });
+        expect(screen.getByText(/^Container/)).toHaveTextContent(/3:00:.*GMT\+2/);
+        expect(screen.getByText(/^Scheduler/)).toHaveTextContent(/1:00:.*UTC/);
+    });
+
     it('lists the schedules with their status and a link to each', async () => {
         await renderInServer(<View name='server.schedules' />, ({ queryClient }) =>
             queryClient.setQueryData(serverSchedulesQueryOptions(uuid).queryKey, {
@@ -108,12 +135,24 @@ describe('server.schedules', () => {
             'href',
             '/server/a1b2c3d4/schedules/1'
         );
+        expect(screen.getAllByText(/Next run \(local\)/)).toHaveLength(2);
         expect(screen.getByText('active')).toHaveClass('bg-success/90', 'rounded-full');
         expect(screen.getByText('processing')).toHaveAttribute('data-tone', 'neutral');
         expect(screen.getByRole('link', { name: 'Edit Hourly backup' })).toHaveAttribute(
             'href',
             '/server/a1b2c3d4/schedules/2'
         );
+    });
+
+    it('omits next runs for paused schedules and schedules with no next run', async () => {
+        await renderInServer(<View name='server.schedules' />, ({ queryClient }) =>
+            queryClient.setQueryData(serverSchedulesQueryOptions(uuid).queryKey, {
+                object: 'list',
+                data: [schedule(1, 'Paused', { is_active: false }), schedule(2, 'Unset', { next_run_at: null })],
+            })
+        );
+        expect(screen.getByText('Paused')).toBeVisible();
+        expect(screen.queryByText(/Next run/)).not.toBeInTheDocument();
     });
 
     it('creates a schedule from the dialog', async () => {
@@ -124,6 +163,7 @@ describe('server.schedules', () => {
         fireEvent.click(screen.getAllByRole('button', { name: 'New schedule' })[0]);
         const dialog = await screen.findByRole('dialog');
 
+        expect(within(dialog).getByText(/Cron expressions use/)).toHaveTextContent('(UTC)');
         fireEvent.change(within(dialog).getByLabelText('Schedule name'), { target: { value: 'Nightly' } });
         await act(async () => {
             fireEvent.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
@@ -177,6 +217,19 @@ describe('page.server.schedules.detail', () => {
 
         const rows = screen.getAllByRole('row').slice(1);
 
+        expect(screen.getByText(/^Scheduler/)).toHaveTextContent('(UTC)');
+        const nextRun = screen.getByText(/Next run \(local\)/).querySelector('time');
+
+        expect(nextRun).toHaveAttribute('datetime', '2026-10-13T04:00:00Z');
+        expect(nextRun).toHaveTextContent(
+            new Intl.DateTimeFormat(undefined, {
+                hour: 'numeric',
+                minute: '2-digit',
+                timeZoneName: 'shortOffset',
+            })
+                .format(new Date('2026-10-13T04:00:00Z'))
+                .replaceAll(/\s/g, ' ')
+        );
         expect(screen.getByRole('heading', { name: /Nightly restart/ })).toHaveTextContent('Active');
         expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
             'Send Commandsay Restarting soon',

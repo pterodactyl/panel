@@ -75,7 +75,9 @@ async function renderServer(children: React.ReactNode, options: TestServerOption
 
 const status = (state: string) => act(() => host!.emitWebsocket('status', state));
 
-const stats = (overrides: Partial<{ cpu: number; memory: number; disk: number; uptime: number }> = {}) =>
+const stats = (
+    overrides: Partial<{ cpu: number; memory: number; disk: number; uptime: number; timezone: string }> = {}
+) =>
     act(() =>
         host!.emitWebsocket(
             'stats',
@@ -83,6 +85,7 @@ const stats = (overrides: Partial<{ cpu: number; memory: number; disk: number; u
                 cpu_absolute: overrides.cpu ?? 42.5,
                 memory_bytes: overrides.memory ?? 512 * 1024 ** 2,
                 disk_bytes: overrides.disk ?? 256 * 1024 ** 2,
+                timezone: overrides.timezone,
                 uptime: overrides.uptime ?? 3_723_000,
                 network: { rx_bytes: 2048, tx_bytes: 1024 },
             })
@@ -260,6 +263,20 @@ describe('page.server.console', () => {
         await waitFor(() => expect(screen.getByRole('heading', { name: 'Test server' })).toBeInTheDocument());
         expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
         expect(screen.getByText('CPU Load', { selector: 'h3' })).toBeInTheDocument();
+    });
+
+    it('distinguishes the scheduler and container timezones when Wings provides one', async () => {
+        await renderServer(<View name='page.server.console' active />);
+        await stats();
+        expect(screen.getByText(/^Scheduler/)).toHaveTextContent('(UTC)');
+        expect(screen.queryByText(/^Container/)).not.toBeInTheDocument();
+
+        await stats({ timezone: 'Asia/Kathmandu' });
+        expect(screen.getByText(/^Container/)).toHaveTextContent('(Asia/Kathmandu)');
+        await stats({ timezone: 'UTC' });
+        expect(screen.getByText(/^Scheduler and container/)).toHaveTextContent('(UTC)');
+        await stats({ timezone: 'Unknown/Zone' });
+        expect(screen.getByText(/^Container/)).toHaveTextContent('Unknown/Zone');
     });
 
     it('warns above the console while the server installs', async () => {

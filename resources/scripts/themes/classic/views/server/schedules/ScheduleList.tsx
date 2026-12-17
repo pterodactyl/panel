@@ -25,6 +25,7 @@ import {
     type TableColumn,
 } from '@/sdk';
 import type { ViewProps } from '@/sdk/theme';
+import RunTime from './RunTime';
 import ScheduleCronRow from './ScheduleCronRow';
 import ScheduleDialog from './ScheduleDialog';
 
@@ -56,6 +57,11 @@ function columns(model: ScheduleListModel): TableColumn<ScheduleSummary>[] {
                     >
                         {schedule.name}
                     </PanelLink>
+                    {schedule.active && schedule.nextRunAt && (
+                        <p className='mt-0.5 text-xs text-muted-foreground'>
+                            Next run (local) <RunTime at={schedule.nextRunAt} />
+                        </p>
+                    )}
                     <p className='mt-0.5 text-xs text-muted-foreground md:hidden'>
                         Last run {schedule.lastRunAt ? fromNow(schedule.lastRunAt) : 'never'}
                     </p>

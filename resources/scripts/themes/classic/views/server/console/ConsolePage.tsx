@@ -1,5 +1,6 @@
 import { Alert, ServerContentBlock } from '@/sdk';
 import { Slot, View, type ServerConsoleModel, type ViewProps } from '@/sdk/theme';
+import ServerClock from '../ServerClock';
 
 const notices = {
     maintenance: 'The node of this server is currently under maintenance and all actions are unavailable.',
@@ -27,6 +28,7 @@ export default function ConsolePage({ model, active, className }: ViewProps<'pag
                     <View name='server.power' />
                 </div>
             </div>
+            {active && <ServerClock />}
             <div className='grid grid-cols-4 gap-2 sm:gap-4 mb-4'>
                 <div className='flex col-span-4 lg:col-span-3'>
                     <View name='server.terminal' />
