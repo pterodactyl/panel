@@ -5194,7 +5194,7 @@ export const clientCopyFileMutationKey = (options?: Partial<Options<ClientCopyFi
 /**
  * Copy file
  *
- * Creates a copy of a file on the server.
+ * Copies a file in the same directory. Set return_name to true to receive the new filename when supported by Wings.
  */
 export const clientCopyFileMutation = (options?: Partial<Options<ClientCopyFileData>>): UseMutationOptions<ClientCopyFileResponse, AxiosError<ClientCopyFileError>, Options<ClientCopyFileData>> => {
     const mutationOptions: UseMutationOptions<ClientCopyFileResponse, AxiosError<ClientCopyFileError>, Options<ClientCopyFileData>> = {

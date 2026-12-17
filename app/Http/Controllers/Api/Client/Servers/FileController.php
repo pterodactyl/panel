@@ -9,6 +9,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Knuckles\Scribe\Attributes\BodyParam;
 use Knuckles\Scribe\Attributes\Endpoint;
 use Knuckles\Scribe\Attributes\Group;
 use Knuckles\Scribe\Attributes\QueryParam;
@@ -239,12 +240,18 @@ class FileController extends ClientApiController
      *
      * @throws DaemonConnectionException
      */
-    #[Endpoint('Copy file', 'Creates a copy of a file on the server.')]
-    #[ScribeResponse(status: 204, description: 'File copied.')]
+    #[Endpoint('Copy file', 'Copies a file in the same directory. Set return_name to true to receive the new filename when supported by Wings.')]
+    #[BodyParam('return_name', 'boolean', 'Request the new filename from Wings. Defaults to false.', required: false, example: true)]
+    #[ResponseField('name', 'string', 'The basename of the new file.')]
+    #[ScribeResponse(['name' => 'server copy.properties'], description: 'The filename chosen by Wings, without the directory.')]
+    #[ScribeResponse(status: 204, description: 'File copied. The name was not requested or Wings does not support returning it.')]
     #[ScribeResponse(self::DAEMON_ERROR, status: 502, description: 'Wings could not copy the file.')]
     public function copy(CopyFileRequest $request, CopiesFiles $operation, Server $server): JsonResponse
     {
-        $operation->copy($server, $request->string('location')->toString());
+        $name = $operation->copy($server, $request->string('location')->toString(), $request->boolean('return_name'));
+        if ($name !== null) {
+            return new JsonResponse(['name' => $name]);
+        }
 
         return new JsonResponse([], Response::HTTP_NO_CONTENT);
     }

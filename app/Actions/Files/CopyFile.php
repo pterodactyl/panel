@@ -11,10 +11,12 @@ use Pterodactyl\Models\Server;
 
 final readonly class CopyFile implements CopiesFiles
 {
-    public function copy(Server $server, string $location): void
+    public function copy(Server $server, string $location, bool $returnName = false): ?string
     {
-        Daemon::server($server)->files()->copyFile($location);
+        $name = Daemon::server($server)->files()->copyFile($location, $returnName);
 
         Activity::event('server:file.copy')->subject($server)->property('file', $location)->log();
+
+        return $name;
     }
 }

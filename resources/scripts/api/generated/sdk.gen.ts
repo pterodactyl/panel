@@ -2936,9 +2936,10 @@ export const clientRenameFiles = <ThrowOnError extends boolean = true>(options: 
 /**
  * Copy file
  *
- * Creates a copy of a file on the server.
+ * Copies a file in the same directory. Set return_name to true to receive the new filename when supported by Wings.
  */
 export const clientCopyFile = <ThrowOnError extends boolean = true>(options: Options<ClientCopyFileData, ThrowOnError>): RequestResult<ClientCopyFileResponses, ClientCopyFileErrors, ThrowOnError> => (options.client ?? client).post<ClientCopyFileResponses, ClientCopyFileErrors, ThrowOnError>({
+    responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/client/servers/{server_uuid}/files/copy',
     ...options,
