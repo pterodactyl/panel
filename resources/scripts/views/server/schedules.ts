@@ -68,6 +68,7 @@ export interface ScheduleTask {
     readonly continueOnFailure: boolean;
 }
 export interface ScheduleTaskValues {
+    readonly sequence?: number;
     readonly action: ScheduleTaskAction;
     readonly payload: string;
     readonly timeOffset: number | null;
@@ -79,6 +80,7 @@ export interface ScheduleTaskOption<T extends string> {
 }
 /** The options, defaults and validation of the task form. */
 export interface ScheduleTaskForm {
+    readonly tasks: readonly ScheduleTask[];
     readonly actions: readonly ScheduleTaskOption<ScheduleTaskAction>[];
     readonly powerSignals: readonly ScheduleTaskOption<string>[];
     /** The values a task's form starts from, or a new task's. */
@@ -124,6 +126,7 @@ export interface ScheduleModel {
     };
 }
 export interface ScheduleTasksModel {
+    readonly saving: boolean;
     /** In the order they run. */
     readonly tasks: readonly ScheduleTask[];
     readonly canUpdate: boolean;
@@ -230,10 +233,11 @@ const validateTimeOffset = (value: number | null): string | undefined => {
 };
 
 /** The task form for a server allowed `backupLimit` backups. */
-export function scheduleTaskForm(backupLimit: number | null): ScheduleTaskForm {
+export function scheduleTaskForm(backupLimit: number | null, tasks: readonly ScheduleTask[] = []): ScheduleTaskForm {
     const initialAction = (task?: ScheduleTask): ScheduleTaskAction => task?.action || 'command';
 
     return {
+        tasks,
         actions: [
             { value: 'command', label: 'Send command' },
             { value: 'power', label: 'Send power action' },
@@ -293,10 +297,10 @@ function useLoadedSchedule(): Schedule {
     return data;
 }
 
-function useTaskForm(): ScheduleTaskForm {
+function useTaskForm(schedule: Schedule): ScheduleTaskForm {
     const backupLimit = useLoadedServer().attributes.feature_limits.backups;
 
-    return useMemo(() => scheduleTaskForm(backupLimit), [backupLimit]);
+    return useMemo(() => scheduleTaskForm(backupLimit, orderedTasks(schedule)), [backupLimit, schedule]);
 }
 
 /** Creates a task on the schedule; the time offset must have passed validation. */
@@ -352,7 +356,7 @@ function useScheduleModel(): ScheduleModel {
     const { mutateAsync: runSchedule, isPending: running } = useTriggerServerScheduleExecution(schedule);
     const { mutateAsync: deleteSchedule, isPending: deleting } = useDeleteServerSchedule();
     const createTask = useCreateTask(schedule);
-    const taskForm = useTaskForm();
+    const taskForm = useTaskForm(schedule);
     const { id } = schedule.attributes;
 
     const actions = useMemo(
@@ -396,9 +400,9 @@ function useScheduleTasksModel(): ScheduleTasksModel {
     const schedule = useLoadedSchedule();
     const [canUpdate] = usePermissions('schedule.update');
     const create = useCreateTask(schedule);
-    const { mutateAsync: updateTask } = useUpdateServerScheduleTask(schedule);
+    const { mutateAsync: updateTask, isPending: saving } = useUpdateServerScheduleTask(schedule);
     const { mutateAsync: deleteTask, isPending: deleting } = useDeleteServerScheduleTask(schedule);
-    const form = useTaskForm();
+    const form = useTaskForm(schedule);
 
     const actions = useMemo(
         () => ({
@@ -413,8 +417,8 @@ function useScheduleTasksModel(): ScheduleTasksModel {
     );
 
     return useMemo(
-        () => ({ tasks: orderedTasks(schedule), canUpdate, deleting, form, actions }),
-        [schedule, canUpdate, deleting, form, actions]
+        () => ({ tasks: form.tasks, canUpdate, deleting, saving, form, actions }),
+        [canUpdate, deleting, saving, form, actions]
     );
 }
 
@@ -483,16 +487,17 @@ const scheduleModelFixture = (options: Partial<ScheduleModel> = {}): ScheduleMod
     values: scheduleFormValues(scheduleFixture()),
     running: false,
     deleting: false,
-    taskForm: scheduleTaskForm(3),
+    taskForm: scheduleTaskForm(3, taskFixtures),
     actions: { update: resolved, run: resolved, remove: resolved, createTask: resolved },
     ...options,
 });
 
 const tasksFixture = (options: Partial<ScheduleTasksModel> = {}): ScheduleTasksModel => ({
     tasks: taskFixtures,
+    saving: false,
     canUpdate: true,
     deleting: false,
-    form: scheduleTaskForm(3),
+    form: scheduleTaskForm(3, taskFixtures),
     actions: { create: resolved, update: resolved, remove: resolved },
     ...options,
 });
@@ -532,9 +537,9 @@ implementViews({
         use: useScheduleTasksModel,
         fixtures: {
             tasks: () => tasksFixture(),
-            empty: () => tasksFixture({ tasks: [] }),
+            empty: () => tasksFixture({ tasks: [], form: scheduleTaskForm(3) }),
             readOnly: () => tasksFixture({ canUpdate: false }),
-            noBackups: () => tasksFixture({ form: scheduleTaskForm(0) }),
+            noBackups: () => tasksFixture({ form: scheduleTaskForm(0, taskFixtures) }),
         },
     },
 });

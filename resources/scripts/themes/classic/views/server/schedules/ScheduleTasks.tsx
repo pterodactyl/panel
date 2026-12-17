@@ -1,5 +1,14 @@
-import { useMemo } from 'react';
-import { ArrowDownCircle, Clock, Code, FileArchive, ListTodo, ToggleRight, type LucideIcon } from 'lucide-react';
+import { useCallback, useMemo, useState, type DragEvent, type ReactNode } from 'react';
+import {
+    ArrowDownCircle,
+    Clock,
+    Code,
+    GripVertical,
+    FileArchive,
+    ListTodo,
+    ToggleRight,
+    type LucideIcon,
+} from 'lucide-react';
 import {
     actionsColumn,
     Badge,
@@ -37,11 +46,12 @@ const actionDetails = (action: string): [string, LucideIcon] => {
     }
 };
 
-function TaskIdentity({ task }: { task: ScheduleTask }) {
+function TaskIdentity({ task, children }: { task: ScheduleTask; children?: ReactNode }) {
     const [title, icon] = actionDetails(task.action);
 
     return (
         <div className='flex min-w-48 items-start gap-3'>
+            {children}
             <Icon icon={icon} className='mt-0.5 hidden text-muted-foreground md:block' />
             <div className='min-w-0'>
                 <p className='font-medium'>{title}</p>
@@ -92,18 +102,16 @@ function TaskActions({ model, task }: { model: ScheduleTasksModel; task: Schedul
     );
 }
 
-function columns(model: ScheduleTasksModel): TableColumn<ScheduleTask>[] {
+function columns(model: ScheduleTasksModel, handle: (task: ScheduleTask) => ReactNode): TableColumn<ScheduleTask>[] {
     return [
         {
             id: 'action',
             label: 'Task',
-            sortValue: (task) => actionDetails(task.action)[0],
-            cell: (task) => <TaskIdentity task={task} />,
+            cell: (task) => <TaskIdentity task={task}>{handle(task)}</TaskIdentity>,
         },
         {
             id: 'delay',
             label: 'Delay',
-            sortValue: (task) => task.timeOffset,
             cell: (task) =>
                 task.sequence > 1 && task.timeOffset > 0 ? (
                     <span className='inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground'>
@@ -135,8 +143,80 @@ function columns(model: ScheduleTasksModel): TableColumn<ScheduleTask>[] {
     ];
 }
 
+function TaskGrip({
+    task,
+    model,
+    movable,
+    onStart,
+    onEnd,
+}: {
+    task: ScheduleTask;
+    model: ScheduleTasksModel;
+    movable: boolean;
+    onStart: (task: ScheduleTask) => void;
+    onEnd: () => void;
+}) {
+    if (!model.canUpdate || model.tasks.length < 2) {
+        return null;
+    }
+
+    return (
+        <button
+            type='button'
+            className='cursor-grab rounded-sm text-muted-foreground hover:text-foreground active:cursor-grabbing'
+            aria-label={`Move task ${task.sequence}`}
+            title='Drag to reorder or use the up and down arrow keys'
+            disabled={!movable}
+            draggable={movable}
+            onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', String(task.id));
+                onStart(task);
+            }}
+            onDragEnd={onEnd}
+            onKeyDown={(event) => {
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+                    return;
+                }
+
+                event.preventDefault();
+                const sequence = task.sequence + (event.key === 'ArrowUp' ? -1 : 1);
+
+                if (sequence >= 1 && sequence <= model.tasks.length) {
+                    void model.actions.update(task.id, { ...task, sequence });
+                }
+            }}
+        >
+            <Icon icon={GripVertical} />
+        </button>
+    );
+}
+
 export default function ScheduleTasks({ model, className }: ViewProps<'server.schedule.tasks'>) {
-    const tableColumns = useMemo(() => columns(model), [model]);
+    const [dragged, setDragged] = useState<ScheduleTask | null>(null);
+    const [marker, setMarker] = useState<{ id: number; below: boolean } | null>(null);
+    const movable = model.canUpdate && !model.saving && !model.deleting && model.tasks.length > 1;
+
+    const clearDrag = useCallback(() => {
+        setDragged(null);
+        setMarker(null);
+    }, []);
+
+    const tableColumns = useMemo(
+        () =>
+            columns(model, (task) => (
+                <TaskGrip task={task} model={model} movable={movable} onStart={setDragged} onEnd={clearDrag} />
+            )),
+        [model, movable, clearDrag]
+    );
+
+    const target = (event: DragEvent<HTMLTableRowElement>, task: ScheduleTask) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const below = event.clientY >= rect.top + rect.height / 2;
+        const slot = task.sequence + (below ? 1 : 0);
+
+        return { below, sequence: dragged && dragged.sequence < slot ? slot - 1 : slot };
+    };
 
     return (
         <>
@@ -144,6 +224,45 @@ export default function ScheduleTasks({ model, className }: ViewProps<'server.sc
             <Table
                 rows={model.tasks}
                 columns={tableColumns}
+                rowProps={(task) => ({
+                    style: {
+                        opacity: dragged?.id === task.id ? 0.5 : undefined,
+                        boxShadow:
+                            marker?.id === task.id ? `inset 0 ${marker.below ? -2 : 2}px currentColor` : undefined,
+                    },
+                    onDragOver: (event) => {
+                        if (!movable || !dragged) {
+                            return;
+                        }
+
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = 'move';
+                        const { below, sequence } = target(event, task);
+
+                        setMarker(sequence === dragged.sequence ? null : { id: task.id, below });
+                    },
+                    onDragLeave: (event) => {
+                        if (
+                            marker?.id === task.id &&
+                            !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+                        ) {
+                            setMarker(null);
+                        }
+                    },
+                    onDrop: (event) => {
+                        if (!movable || !dragged) {
+                            return;
+                        }
+
+                        event.preventDefault();
+                        const { sequence } = target(event, task);
+
+                        clearDrag();
+                        if (sequence !== dragged.sequence) {
+                            void model.actions.update(dragged.id, { ...dragged, sequence });
+                        }
+                    },
+                })}
                 keyOf={(task) => String(task.id)}
                 className={className}
                 emptyState={

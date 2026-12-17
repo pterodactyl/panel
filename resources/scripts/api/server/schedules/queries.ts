@@ -50,6 +50,7 @@ export type ScheduleValues = {
 };
 
 export type TaskValues = {
+    sequence?: number;
     action: ClientCreateScheduleTaskData['body']['action'];
     payload: string;
     timeOffset: string | number;
@@ -82,6 +83,7 @@ const taskBody = (task: TaskValues): ClientCreateScheduleTaskData['body'] => ({
     payload: task.payload,
     continue_on_failure: task.continueOnFailure,
     time_offset: Number(task.timeOffset),
+    sequence_id: task.sequence,
 });
 
 export const createServerScheduleInput = (
@@ -172,12 +174,41 @@ const removeServerSchedule = async (queryClient: QueryClient, uuid: string, sche
     );
 };
 
-const cacheServerScheduleTask = (schedule: Schedule, task: Task): Schedule => {
-    const tasksRelationship = schedule.attributes.relationships?.tasks;
-    const tasks = tasksRelationship && 'data' in tasksRelationship ? tasksRelationship : { object: 'list', data: [] };
-    const data = tasks.data.some((item) => item.attributes.id === task.attributes.id)
-        ? tasks.data.map((item) => (item.attributes.id === task.attributes.id ? task : item))
-        : [...tasks.data, task];
+// The API returns only the saved task. Mirror the positions shifted by the database transaction.
+const cacheTaskChange = (schedule: Schedule, id: number, saved?: Task): Schedule => {
+    const relationship = schedule.attributes.relationships?.tasks;
+    const tasks = relationship && 'data' in relationship ? relationship : { object: 'list', data: [] };
+    const previous = tasks.data.find((item) => item.attributes.id === id)?.attributes.sequence_id ?? Infinity;
+    const next = saved?.attributes.sequence_id ?? Infinity;
+    const data: Task[] = [];
+
+    for (const item of tasks.data) {
+        if (item.attributes.id === id) {
+            continue;
+        }
+
+        const position = item.attributes.sequence_id;
+        let sequence = position;
+
+        // Close the old gap before opening a slot at the new position.
+        if (sequence > previous) {
+            sequence--;
+        }
+
+        if (sequence >= next) {
+            sequence++;
+        }
+
+        data.push(
+            sequence === position ? item : { ...item, attributes: { ...item.attributes, sequence_id: sequence } }
+        );
+    }
+
+    if (saved) {
+        data.push(saved);
+    }
+
+    data.sort((a, b) => a.attributes.sequence_id - b.attributes.sequence_id);
 
     return {
         ...schedule,
@@ -186,25 +217,6 @@ const cacheServerScheduleTask = (schedule: Schedule, task: Task): Schedule => {
             relationships: {
                 ...schedule.attributes.relationships,
                 tasks: { ...tasks, data },
-            },
-        },
-    };
-};
-
-const removeServerScheduleTask = (schedule: Schedule, taskId: number): Schedule => {
-    const tasks = schedule.attributes.relationships?.tasks;
-
-    if (!tasks || !('data' in tasks)) {
-        return schedule;
-    }
-
-    return {
-        ...schedule,
-        attributes: {
-            ...schedule.attributes,
-            relationships: {
-                ...schedule.attributes.relationships,
-                tasks: { ...tasks, data: tasks.data.filter((task) => task.attributes.id !== taskId) },
             },
         },
     };
@@ -290,7 +302,7 @@ export const useCreateServerScheduleTask = (schedule: Schedule) => {
         ...clientCreateScheduleTaskMutation(),
         onSuccess: async (task, { path }) => {
             await cacheServerSchedule(queryClient, path.server_uuid, schedule, (current) =>
-                cacheServerScheduleTask(current, task)
+                cacheTaskChange(current, task.attributes.id, task)
             );
             toast.success('Task created');
         },
@@ -305,7 +317,7 @@ export const useUpdateServerScheduleTask = (schedule: Schedule) => {
         ...clientUpdateScheduleTaskMutation(),
         onSuccess: async (task, { path }) => {
             await cacheServerSchedule(queryClient, path.server_uuid, schedule, (current) =>
-                cacheServerScheduleTask(current, task)
+                cacheTaskChange(current, task.attributes.id, task)
             );
             toast.success('Task saved');
         },
@@ -320,7 +332,7 @@ export const useDeleteServerScheduleTask = (schedule: Schedule) => {
         ...clientDeleteScheduleTaskMutation(),
         onSuccess: async (_data, { path }) => {
             await cacheServerSchedule(queryClient, path.server_uuid, schedule, (current) =>
-                removeServerScheduleTask(current, path.task_id)
+                cacheTaskChange(current, path.task_id)
             );
             toast.success('Task deleted');
         },

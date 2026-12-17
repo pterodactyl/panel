@@ -32,6 +32,7 @@ export interface TableProps<TRow> {
     rows: readonly TRow[];
     columns: readonly TableColumn<TRow>[];
     keyOf(row: TRow): string;
+    rowProps?: (row: TRow) => ComponentProps<'tr'>;
     /** Replaces the table when there are no rows, typically an `Empty`; a string renders as its description. */
     emptyState: ReactNode;
     isFetching?: boolean;

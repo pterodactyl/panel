@@ -123,3 +123,21 @@ test('error is returned if subuser does not have schedule update permissions', f
     $schedule = Schedule::factory()->create(['server_id' => $server->id]);
     $this->actingAs($user)->postJson($this->link($schedule, '/tasks'))->assertForbidden();
 });
+
+test('inserting a task between two others persists their new order on reload', function () {
+    [$user, $server] = $this->generateTestAccount();
+    $schedule = Schedule::factory()->create(['server_id' => $server->id]);
+    foreach (['first', 'last'] as $index => $payload) {
+        Task::factory()->create(['schedule_id' => $schedule->id, 'sequence_id' => $index + 1, 'action' => 'command', 'payload' => $payload]);
+    }
+
+    $this->actingAs($user)->postJson($this->link($schedule, '/tasks'), [
+        'action' => 'command',
+        'payload' => 'middle',
+        'time_offset' => 10,
+        'sequence_id' => 2,
+    ])->assertSuccessful();
+
+    $tasks = $this->getJson($this->link($schedule))->assertOk()->json('attributes.relationships.tasks.data');
+    expect(collect($tasks)->sortBy('attributes.sequence_id')->pluck('attributes.payload')->all())->toBe(['first', 'middle', 'last']);
+});

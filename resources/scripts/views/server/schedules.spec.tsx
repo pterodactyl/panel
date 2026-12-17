@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import type { AxiosAdapter } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,6 +69,20 @@ beforeEach(() => {
         const body: unknown = config.data ? JSON.parse(String(config.data)) : undefined;
 
         requests.push({ method: config.method ?? 'get', url: config.url ?? '', body });
+
+        if (config.method === 'post' && config.url?.includes('/tasks')) {
+            const values = JSON.parse(String(config.data));
+            const id = Number(config.url.split('/').at(-1)) || 3;
+            const saved = task(id, values.sequence_id, values.action, values.payload);
+
+            return {
+                data: { ...saved, attributes: { ...saved.attributes, ...values } },
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config,
+            };
+        }
 
         return {
             data: config.method === 'post' && config.url?.endsWith('/schedules') ? schedule(9, 'Created') : '',
@@ -182,6 +197,98 @@ describe('page.server.schedules.detail', () => {
             'Send Commandsay Restarting soon',
             'Send Power Actionrestart',
         ]);
+    });
+
+    const payloads = () =>
+        screen
+            .getAllByRole('row')
+            .slice(1)
+            .map((row) => row.querySelector('code')?.textContent);
+
+    it.each([
+        [2, 1, 5],
+        [1, 2, 35],
+    ])('drops task %i at position %i and shifts its neighbor', async (from, to, clientY) => {
+        await renderInServer(<View name='page.server.schedules.detail' />, seed);
+        const handle = screen.getByRole('button', { name: `Move task ${from}` });
+        const row = screen.getAllByRole('row')[to];
+        const dataTransfer = { setData: vi.fn() };
+
+        vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 40));
+        fireEvent.dragStart(handle, { dataTransfer });
+        fireEvent.dragOver(row, { dataTransfer, clientY });
+        // jsdom's generic drop event discards pointer coordinates.
+        fireEvent(row, new MouseEvent('drop', { bubbles: true, clientY }));
+
+        await waitFor(() => expect(payloads()).toEqual(['restart', 'say Restarting soon']));
+        expect(requests).toContainEqual({
+            method: 'post',
+            url: `/api/client/servers/${uuid}/schedules/7/tasks/${from}`,
+            body: {
+                action: from === 2 ? 'power' : 'command',
+                payload: from === 2 ? 'restart' : 'say Restarting soon',
+                sequence_id: to,
+                time_offset: from === 2 ? 30 : 0,
+                continue_on_failure: false,
+            },
+        });
+        expect(screen.getByRole('button', { name: 'Edit task 1 (Send Power Action)' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Edit task 2 (Send Command)' })).toBeVisible();
+    });
+
+    it.each([
+        { after: /say Restarting soon/, order: ['say Restarting soon', 'save-all', 'restart'] },
+        { after: /At the beginning/, order: ['save-all', 'say Restarting soon', 'restart'] },
+        { after: null, order: ['say Restarting soon', 'restart', 'save-all'] },
+    ])('creates a task in the selected position ($after)', async ({ after, order }) => {
+        await renderInServer(<View name='page.server.schedules.detail' />, seed);
+        fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+        const position = await screen.findByLabelText('Create after');
+        const user = userEvent.setup();
+
+        expect(position).toHaveValue('2. Send power action — restart');
+        if (after) {
+            await user.click(position);
+            await user.click(await screen.findByRole('option', { name: after }));
+        }
+
+        fireEvent.change(screen.getByLabelText('Payload'), { target: { value: 'save-all' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+        await waitFor(() => expect(payloads()).toEqual(order));
+        const power = order.indexOf('restart') + 1;
+
+        expect(screen.getByRole('button', { name: `Edit task ${power} (Send Power Action)` })).toBeVisible();
+    });
+
+    it('can move an existing task from the edit dialog without dragging', async () => {
+        await renderInServer(<View name='page.server.schedules.detail' />, seed);
+        const user = userEvent.setup();
+
+        await user.click(screen.getByRole('button', { name: 'Edit task 2 (Send Power Action)' }));
+        await user.click(await screen.findByLabelText('Move after'));
+        await user.click(await screen.findByRole('option', { name: 'At the beginning' }));
+        await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(payloads()).toEqual(['restart', 'say Restarting soon']));
+    });
+
+    it('moves a task by keyboard without sending a request past the first position', async () => {
+        await renderInServer(<View name='page.server.schedules.detail' />, seed);
+        const handle = screen.getByRole('button', { name: 'Move task 1' });
+
+        fireEvent.keyDown(handle, { key: 'ArrowUp' });
+        expect(requests).toHaveLength(0);
+        fireEvent.keyDown(handle, { key: 'ArrowDown' });
+        await waitFor(() => expect(payloads()).toEqual(['restart', 'say Restarting soon']));
+    });
+
+    it('hides reorder controls for a read-only schedule', async () => {
+        await renderInServer(
+            <ViewFixtureProvider fixtures={{ 'server.schedule.tasks': 'readOnly' }}>
+                <View name='server.schedule.tasks' />
+            </ViewFixtureProvider>,
+            seed
+        );
+        expect(screen.queryByRole('button', { name: /Move task/ })).not.toBeInTheDocument();
     });
 
     it('runs the schedule now', async () => {

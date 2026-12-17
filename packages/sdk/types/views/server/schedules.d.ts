@@ -37,6 +37,7 @@ export interface ScheduleTask {
     readonly continueOnFailure: boolean;
 }
 export interface ScheduleTaskValues {
+    readonly sequence?: number;
     readonly action: ScheduleTaskAction;
     readonly payload: string;
     readonly timeOffset: number | null;
@@ -48,6 +49,7 @@ export interface ScheduleTaskOption<T extends string> {
 }
 /** The options, defaults and validation of the task form. */
 export interface ScheduleTaskForm {
+    readonly tasks: readonly ScheduleTask[];
     readonly actions: readonly ScheduleTaskOption<ScheduleTaskAction>[];
     readonly powerSignals: readonly ScheduleTaskOption<string>[];
     /** The values a task's form starts from, or a new task's. */
@@ -91,6 +93,7 @@ export interface ScheduleModel {
     };
 }
 export interface ScheduleTasksModel {
+    readonly saving: boolean;
     /** In the order they run. */
     readonly tasks: readonly ScheduleTask[];
     readonly canUpdate: boolean;
@@ -113,4 +116,4 @@ declare module '../registry' {
     }
 }
 /** The task form for a server allowed `backupLimit` backups. */
-export declare function scheduleTaskForm(backupLimit: number | null): ScheduleTaskForm;
+export declare function scheduleTaskForm(backupLimit: number | null, tasks?: readonly ScheduleTask[]): ScheduleTaskForm;

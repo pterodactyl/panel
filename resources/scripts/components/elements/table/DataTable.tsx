@@ -15,6 +15,7 @@ declare module '@tanstack/react-table' {
 
 export interface DataTableProps<TData extends RowData> {
     table: TanStackTable<TData>;
+    rowProps?: (row: TData) => React.HTMLAttributes<HTMLTableRowElement>;
     /** Replaces the table when there are no rows; a string renders as a compact `Empty` description. */
     emptyState: React.ReactNode;
     className?: string;
@@ -44,6 +45,7 @@ const ariaSort = <TData extends RowData>(
 
 export default function DataTable<TData extends RowData>({
     table,
+    rowProps,
     emptyState,
     className,
     tableClassName,
@@ -87,7 +89,7 @@ export default function DataTable<TData extends RowData>({
                         </thead>
                         <tbody {...ui('body')}>
                             {rows.map((row) => (
-                                <tr key={row.id} {...ui('row')}>
+                                <tr key={row.id} {...ui('row')} {...rowProps?.(row.original)}>
                                     {row.getVisibleCells().map((cell) => (
                                         <td key={cell.id} {...ui('cell', cell.column.columnDef.meta?.cellClassName)}>
                                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
