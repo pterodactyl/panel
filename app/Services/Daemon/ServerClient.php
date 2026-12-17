@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Services\Daemon;
 
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
 use Lcobucci\JWT\UnencryptedToken;
@@ -33,6 +34,21 @@ final readonly class ServerClient
     public function details(): array
     {
         $response = $this->connection->request('GET', "/api/servers/{$this->uuid}", useStatusCode: false);
+
+        return $this->decodeDetails($response);
+    }
+
+    public function poolDetails(Pool $pool): void
+    {
+        // At most five waves of ten requests must fit the dashboard's 20 second timeout.
+        $this->connection->configure($pool->as($this->uuid))
+            ->timeout(min(3, config('pterodactyl.guzzle.timeout')))
+            ->get("/api/servers/{$this->uuid}");
+    }
+
+    /** @return DaemonStats */
+    public function decodeDetails(Response $response): array
+    {
         $data = $this->connection->decode($response, [
             'data.state' => ['sometimes', 'string'],
             'data.is_suspended' => ['sometimes', 'boolean:strict'],

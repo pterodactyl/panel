@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Pterodactyl\Http\Controllers\Api\Client\Servers;
 
+use Knuckles\Scribe\Attributes\BodyParam;
 use Knuckles\Scribe\Attributes\Endpoint;
 use Knuckles\Scribe\Attributes\Group;
 use Knuckles\Scribe\Attributes\Response as ScribeResponse;
 use Knuckles\Scribe\Attributes\Subgroup;
 use Pterodactyl\Contracts\Servers\ReadsServerState;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Exceptions\Http\Server\ServerStateConflictException;
 use Pterodactyl\Extensions\Scribe\Attributes\ResponseField;
 use Pterodactyl\Http\Controllers\Api\Client\ClientApiController;
+use Pterodactyl\Http\Requests\Api\Client\ClientApiRequest;
 use Pterodactyl\Http\Requests\Api\Client\Servers\GetServerRequest;
 use Pterodactyl\Http\Resources\Api\Client\StatsResource;
 use Pterodactyl\Models\Server;
@@ -60,5 +63,39 @@ class ResourceUtilizationController extends ClientApiController
     public function __invoke(GetServerRequest $request, ReadsServerState $state, Server $server): StatsResource
     {
         return StatsResource::make($state->read($server));
+    }
+
+    /**
+     * @return array{data: object}
+     */
+    #[Endpoint('Get dashboard resources', 'Returns available resource readings keyed by server UUID. Inaccessible or unavailable servers are omitted.')]
+    #[BodyParam('servers', 'string[]', 'Up to 50 distinct server UUIDs.', required: true, example: ['4fcb1f44-0f90-4a1a-a8bf-7cc8a14d0f26'])]
+    #[ScribeResponse(['data' => ['4fcb1f44-0f90-4a1a-a8bf-7cc8a14d0f26' => self::STATS_EXAMPLE]], description: 'Available server readings.')]
+    public function batch(ClientApiRequest $request, ReadsServerState $state): array
+    {
+        $request->validate([
+            'servers' => ['required', 'array', 'list', 'max:50'],
+            'servers.*' => ['required', 'uuid', 'distinct:ignore_case'],
+        ]);
+
+        $user = $request->user();
+        $query = $user->root_admin ? Server::query() : $user->accessibleServers();
+        $servers = $query->whereIn('servers.uuid', $request->array('servers'))->with(['node', 'transfer'])->get();
+        $available = [];
+        foreach ($servers as $server) {
+            try {
+                $server->validateCurrentState();
+                $available[] = $server;
+            } catch (ServerStateConflictException) {
+                continue;
+            }
+        }
+
+        $data = [];
+        foreach ($state->readMany($available) as $uuid => $reading) {
+            $data[$uuid] = StatsResource::make($reading)->resolve($request);
+        }
+
+        return ['data' => (object) $data];
     }
 }

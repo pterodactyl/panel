@@ -1,10 +1,11 @@
 import { useEffect, useMemo } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCurrentUser } from '@/api/account/queries';
 import {
     serverResourceUsageQueryOptions,
-    serverResourceUsageRefetchInterval,
+    dashboardResourcesKey,
+    dashboardResourcesQueryOptions,
     useAccountServers,
     useServerResourceUsage,
     type ClientStatsAttributes,
@@ -110,7 +111,7 @@ declare module './registry' {
         'dashboard.serverCard.metrics': ServerCardModel;
     }
     interface ViewInputs {
-        'dashboard.serverCard': { readonly server: Server };
+        'dashboard.serverCard': { readonly server: Server; readonly item?: ServerListItem };
         'dashboard.serverCard.identity': { readonly model: ServerCardModel; readonly server: Server };
         'dashboard.serverCard.address': { readonly model: ServerCardModel; readonly server: Server };
         'dashboard.serverCard.metrics': { readonly model: ServerCardModel; readonly server: Server };
@@ -202,10 +203,12 @@ function usePowerSender(): PowerSender {
         () => ({
             send: (uuid, signal) =>
                 mutate(sendPowerActionInput(uuid, signal), {
-                    onSuccess: () =>
+                    onSuccess: () => {
                         void queryClient.invalidateQueries({
                             queryKey: serverResourceUsageQueryOptions(uuid).queryKey,
-                        }),
+                        });
+                        void queryClient.invalidateQueries({ queryKey: dashboardResourcesKey });
+                    },
                 }),
             sending: isPending ? (variables?.path.server_uuid ?? null) : null,
         }),
@@ -235,9 +238,6 @@ function cardModel(
     };
 }
 
-const usageOf = (results: { data?: { attributes: ClientStatsAttributes } }[]) =>
-    results.map((result) => result.data?.attributes);
-
 const countPower = (items: readonly ServerListItem[], power: ServerRunState): number =>
     items.filter(({ state }) => state.kind === 'ready' && state.power === power).length;
 
@@ -246,16 +246,11 @@ function useServerListModel(): ServerListModel {
     const { query, scope, rootAdmin } = useServerListQuery();
     const servers = query.data;
     const power = usePowerSender();
-    // The same cache entries as the cards' own queries, so a card and its row never poll twice.
-    const usage = useQueries({
-        queries: (servers?.data ?? []).map((server) =>
-            Object.assign(serverResourceUsageQueryOptions(server.attributes.uuid), {
-                enabled: tracksResources(server),
-                refetchInterval: serverResourceUsageRefetchInterval,
-            })
-        ),
-        combine: usageOf,
-    });
+    const uuids = useMemo(
+        () => servers?.data.filter(tracksResources).map((server) => server.attributes.uuid) ?? [],
+        [servers]
+    );
+    const { data: usage, isError } = useQuery(dashboardResourcesQueryOptions(uuids));
     const type = scope === 'others' ? 'admin' : undefined;
 
     useEffect(() => {
@@ -266,9 +261,19 @@ function useServerListModel(): ServerListModel {
 
     return useMemo(() => {
         const pagination = servers?.meta.pagination;
-        const items = (servers?.data ?? []).map((server, index) =>
-            Object.assign(cardModel(server, usage[index], power, rootAdmin), { server })
-        );
+        const items = (servers?.data ?? []).map((server) => {
+            const stats = usage?.[server.attributes.uuid]?.attributes;
+            const card = cardModel(server, stats, power, rootAdmin);
+
+            if ((usage || isError) && card.state.kind === 'loading') {
+                return Object.assign(card, {
+                    server,
+                    state: { kind: 'unavailable', reason: 'connection-error' } as const,
+                });
+            }
+
+            return Object.assign(card, { server });
+        });
 
         return {
             servers: items,
@@ -307,15 +312,21 @@ function useServerListModel(): ServerListModel {
                     }),
             },
         };
-    }, [servers, usage, power, scope, rootAdmin, type, navigate]);
+    }, [servers, usage, isError, power, scope, rootAdmin, type, navigate]);
 }
 
-function useServerCardModel({ server }: { readonly server: Server }): ServerCardModel {
-    const stats = useServerResourceUsage(server.attributes.uuid, tracksResources(server)).data?.attributes;
+function useServerCardModel({
+    server,
+    item,
+}: {
+    readonly server: Server;
+    readonly item?: ServerListItem;
+}): ServerCardModel {
+    const stats = useServerResourceUsage(server.attributes.uuid, !item && tracksResources(server)).data?.attributes;
     const power = usePowerSender();
     const rootAdmin = useCurrentUser().rootAdmin;
 
-    return useMemo(() => cardModel(server, stats, power, rootAdmin), [server, stats, power, rootAdmin]);
+    return useMemo(() => item ?? cardModel(server, stats, power, rootAdmin), [item, server, stats, power, rootAdmin]);
 }
 
 /** The cards of the list fixtures' rows, so a card placed in a row shows that row's state. */

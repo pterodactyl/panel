@@ -1274,6 +1274,12 @@ export type ClientBackupResource = {
     attributes: ClientBackupAttributes;
 };
 
+export type ClientDashboardResourcesResponse = {
+    data: {
+        [key: string]: ClientStatsResource;
+    };
+};
+
 export type ClientEggVariableAttributes = {
     name: string;
     description: string;
@@ -3344,6 +3350,13 @@ export type AuthResetPasswordRequest = {
      * The reCAPTCHA token when reCAPTCHA is enabled.
      */
     'g-recaptcha-response'?: string | null;
+};
+
+export type ClientGetDashboardResourcesRequest = {
+    /**
+     * Up to 50 distinct server UUIDs.
+     */
+    servers: Array<string>;
 };
 
 export type ClientEnableTwoFactorAuthenticationRequest = {
@@ -12931,6 +12944,39 @@ export type ClientListClientServersResponses = {
 };
 
 export type ClientListClientServersResponse = ClientListClientServersResponses[keyof ClientListClientServersResponses];
+
+export type ClientGetDashboardResourcesData = {
+    body: ClientGetDashboardResourcesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/client/resources';
+};
+
+export type ClientGetDashboardResourcesErrors = {
+    /**
+     * Authentication credentials were missing or invalid.
+     */
+    401: ErrorEnvelope;
+    /**
+     * The API key does not have permission to perform this action.
+     */
+    403: ErrorEnvelope;
+    /**
+     * The submitted data is invalid.
+     */
+    422: ValidationErrorEnvelope;
+};
+
+export type ClientGetDashboardResourcesError = ClientGetDashboardResourcesErrors[keyof ClientGetDashboardResourcesErrors];
+
+export type ClientGetDashboardResourcesResponses = {
+    /**
+     * Available server readings.
+     */
+    200: ClientDashboardResourcesResponse;
+};
+
+export type ClientGetDashboardResourcesResponse = ClientGetDashboardResourcesResponses[keyof ClientGetDashboardResourcesResponses];
 
 export type ClientListServerPermissionsData = {
     body?: never;
