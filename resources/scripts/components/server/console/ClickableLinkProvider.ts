@@ -32,7 +32,10 @@ export class ClickableLinkProvider implements ILinkProvider {
         return {
             ...link,
             activate: (event) => {
-                if ((event.ctrlKey || event.metaKey) && !this.terminal.hasSelection()) {
+                const pointerType = (event as PointerEvent).pointerType;
+                const modifier = event.ctrlKey || event.metaKey || pointerType === 'touch' || pointerType === 'pen';
+
+                if (modifier && !this.terminal.hasSelection()) {
                     window.open(link.text, '_blank', 'noopener,noreferrer');
                 }
             },
