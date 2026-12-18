@@ -1,8 +1,8 @@
 name: Docker Refresh
 
-# Rebuilds the latest release's image each week so PHP, nginx and Alpine security fixes in the
-# base image reach users without waiting for the next panel release. Scheduled runs use this
-# file from the default branch.
+# Rebuilds the newest release of each supported major version each week so PHP, nginx and Alpine
+# security fixes in the base image reach users without waiting for the next panel release.
+# Scheduled runs use this file from the default branch.
 on:
   schedule:
     - cron: "0 6 * * 1"
@@ -12,35 +12,68 @@ concurrency:
   group: docker-refresh
   cancel-in-progress: false
 
+env:
+  IMAGE: ghcr.io/pterodactyl/panel
+  # Major versions that still get security fixes. Add a major here when it ships and remove one
+  # when it reaches end of life.
+  SUPPORTED_MAJORS: "1 2"
+
 jobs:
+  releases:
+    name: Resolve releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+    steps:
+      # The highest published stable release of each supported major. Only the highest of all
+      # releases gets :latest, not GitHub's "Latest" badge, which a 1.x release published after 2.0
+      # can take. This matches how docker.yaml decides which release gets :latest.
+      - name: Resolve newest release of each major version
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' | sort -V)
+          newest=$(tail -n 1 <<< "$releases")
+          tags=()
+          for major in $SUPPORTED_MAJORS; do
+            tag=$(grep -E "^v${major}\.[0-9]+\.[0-9]+$" <<< "$releases" | tail -n 1 || true)
+            if [[ -z "$tag" ]]; then
+              echo "::error::No stable release found for ${major}.x"
+              exit 1
+            fi
+            tags+=("$tag")
+          done
+          matrix=$(printf '%s\n' "${tags[@]}" | jq -Rnc --arg image "$IMAGE" --arg newest "$newest" \
+            '[inputs | {tag: ., tags: ([$image + ":" + .] + (if . == $newest then [$image + ":latest"] else [] end) | join(","))}]')
+          jq . <<< "$matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   refresh:
-    name: Refresh latest release
+    name: Refresh ${{ matrix.tag }}
+    needs: releases
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.releases.outputs.matrix) }}
     steps:
-      # The highest published stable release, not GitHub's "Latest" badge, which a 1.x release
-      # published after 2.0 can take. Matches how docker.yaml decides which release gets :latest.
-      - name: Resolve latest release
-        id: release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' | sort -V | tail -n 1)
-          test -n "$tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
       - name: Code checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ steps.release.outputs.tag }}
+          ref: refs/tags/${{ matrix.tag }}
 
       - name: Update version
         env:
-          REF: ${{ steps.release.outputs.tag }}
+          REF: ${{ matrix.tag }}
         run: |
           sed -i "s/    'version' => 'canary',/    'version' => '${REF:1}',/" config/app.php
 
@@ -57,7 +90,8 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # No cache, so the base image and every apk package are fetched fresh.
+      # No cache, so the base image and every apk package are fetched fresh. Each release is built
+      # from its own tag, so it keeps its own Dockerfile and PHP version.
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -67,6 +101,4 @@ jobs:
           pull: true
           no-cache: true
           push: true
-          tags: |
-            ghcr.io/pterodactyl/panel:latest
-            ghcr.io/pterodactyl/panel:${{ steps.release.outputs.tag }}
+          tags: ${{ matrix.tags }}
