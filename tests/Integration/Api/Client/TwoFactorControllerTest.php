@@ -57,7 +57,7 @@ test('two factor can be enabled on account', function () {
     expect($user->use_totp)->toBeTrue();
     $tokens = RecoveryToken::query()->where('user_id', $user->id)->get();
     expect($tokens)->toHaveCount(10);
-    expect($tokens[0]->token)->toStartWith('$2y$10$');
+    expect($tokens[0]->token)->toStartWith(sprintf('$2y$%02d$', config('hashing.bcrypt.rounds')));
     // Ensure the recovery tokens that were created include a "created_at" timestamp
     // value on them.
     //
