@@ -11,6 +11,7 @@ use Knuckles\Scribe\Attributes\Group;
 use Knuckles\Scribe\Attributes\Response as ScribeResponse;
 use Knuckles\Scribe\Attributes\Subgroup;
 use Pterodactyl\Contracts\Api\CreatesApiKeys;
+use Pterodactyl\Exceptions\DisplayException;
 use Pterodactyl\Facades\Activity;
 use Pterodactyl\Http\Controllers\Api\Admin\AdminApiController;
 use Pterodactyl\Http\Requests\Api\Admin\Nodes\DeployTokenRequest;
@@ -37,6 +38,12 @@ class DeployTokenController extends AdminApiController
     #[ScribeResponse(self::DEPLOY_TOKEN_EXAMPLE, description: 'Deploy token returned.')]
     public function __invoke(DeployTokenRequest $request, CreatesApiKeys $keyCreator, Node $node): JsonResponse
     {
+        $panelUrl = config()->string('app.url');
+        $scheme = parse_url($panelUrl, PHP_URL_SCHEME);
+        if (! is_string($scheme) || ! in_array(mb_strtolower($scheme), ['http', 'https'], true)) {
+            throw new DisplayException('The panel APP_URL must begin with http:// or https:// before a deploy command can be generated.');
+        }
+
         $permissions = [];
         foreach (AdminAcl::getResourceList() as $resource) {
             $permissions[AdminAcl::COLUMN_IDENTIFIER.$resource] = $resource === AdminAcl::RESOURCE_NODES ? AdminAcl::READ | AdminAcl::WRITE : AdminAcl::NONE;
@@ -67,7 +74,7 @@ class DeployTokenController extends AdminApiController
         return new JsonResponse([
             'node' => $node->id,
             'token' => $key->identifier.$token,
-            'panel_url' => config('app.url'),
+            'panel_url' => $panelUrl,
             'allow_insecure' => config('app.debug'),
         ]);
     }

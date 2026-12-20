@@ -69,6 +69,12 @@ test('deploy token never reuses a key with wider permissions', function (): void
     $response = $this->postJson(route('api.admin.nodes.deploy-token', ['node' => $node->id]))->assertOk();
     expect($response->json('token'))->not->toStartWith($broad->identifier);
 });
+test('deploy token requires a panel url with a scheme', function (): void {
+    $node = Node::factory()->for(Location::factory())->create();
+    config()->set('app.url', 'panel.example.test');
+    $this->postJson(route('api.admin.nodes.deploy-token', ['node' => $node->id]))->assertStatus(Response::HTTP_BAD_REQUEST);
+    $this->assertDatabaseMissing('api_keys', ['user_id' => $this->getAdminUser()->id, 'key_type' => ApiKey::TYPE_APPLICATION, 'r_nodes' => 3]);
+});
 test('deploy token for missing node', function () {
     $response = $this->postJson(route('api.admin.nodes.deploy-token', ['node' => 'nil']));
     $this->assertNotFoundJson($response);
