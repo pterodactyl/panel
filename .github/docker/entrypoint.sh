@@ -7,6 +7,11 @@ mkdir -p /app/var /app/extensions /app/public/assets/extensions /app/storage/log
   /var/log/panel /var/log/supervisord /var/log/nginx
 ln -sfn /app/storage/logs /var/log/panel/logs
 
+case "${DOCKER_SKIP_CHOWN:-false}" in
+  true|false) ;;
+  *) echo 'DOCKER_SKIP_CHOWN must be true or false.' >&2; exit 1 ;;
+esac
+
 # Serialize first-start key creation when containers share the persistent volume.
 (
   flock -x 9
@@ -25,11 +30,15 @@ ln -sfn /app/storage/logs /var/log/panel/logs
         exit(1);
       }
     '
-    chown nginx:nginx /app/var/.env
+    if [ "${DOCKER_SKIP_CHOWN:-false}" = false ]; then
+      chown nginx:nginx /app/var/.env
+    fi
   fi
 ) 9>/app/var/.env.lock
 ln -sfn /app/var/.env /app/.env
-chown -R nginx:nginx /app/storage /app/bootstrap/cache /app/extensions /app/public/assets/extensions
+if [ "${DOCKER_SKIP_CHOWN:-false}" = false ]; then
+  chown -R nginx:nginx /app/storage /app/bootstrap/cache /app/extensions /app/public/assets/extensions
+fi
 
 # One-off release and documentation commands use the same persisted environment.
 # Migrations are deliberately explicit: never change the schema on replica startup.
