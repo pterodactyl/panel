@@ -63,6 +63,10 @@ final class InitiateBackup implements InitiatesBackups
         Validator::validate(['name' => $name, 'is_locked' => $this->isLocked, 'ignored_files' => $this->ignoredFiles], self::rules());
 
         [$backup, $rotated] = DB::transaction(/** @return array{Backup, Collection<int, Backup>} */ function () use ($server, $name, $override): array {
+            // Lock the server row rather than a range of backups so creates on different servers cannot deadlock.
+            // The counts below must stay plain reads so they see rows committed while waiting on this lock.
+            $server = $server->newQuery()->whereKey($server->getKey())->lockForUpdate()->firstOrFail();
+
             $limit = config('backups.throttles.limit');
             $period = config('backups.throttles.period');
             if ($period > 0) {
@@ -70,7 +74,6 @@ final class InitiateBackup implements InitiatesBackups
                     ->withTrashed()
                     ->nonFailed()
                     ->where('created_at', '>=', CarbonImmutable::now()->subSeconds($period))
-                    ->lockForUpdate()
                     ->count();
                 if ($previousCount >= $limit) {
                     $message = sprintf('Only %d backups may be generated within a %d second span of time.', $limit, $period);
@@ -86,7 +89,7 @@ final class InitiateBackup implements InitiatesBackups
             }
 
             $rotated = new Collection;
-            $count = $server->backups()->nonFailed()->lockForUpdate()->count();
+            $count = $server->backups()->nonFailed()->count();
             if (! $server->backup_limit || $count >= $server->backup_limit) {
                 // Do not allow the user to continue if this server is already at its limit and can't override.
                 if (! $override || $server->backup_limit <= 0) {
