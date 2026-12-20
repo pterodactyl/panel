@@ -90,13 +90,6 @@ class AppSettingsCommand extends Command
             'Application URL',
             $this->configured('app.url', 'https://example.com')
         ));
-        $scheme = is_string($url) ? parse_url($url, PHP_URL_SCHEME) : null;
-        if (! is_string($scheme) || ! in_array(mb_strtolower($scheme), ['http', 'https'], true)) {
-            $this->output->error('The application URL must begin with http:// or https://.');
-
-            return 1;
-        }
-
         $this->variables['APP_URL'] = $url;
 
         $this->output->comment("The timezone should match one of PHP's supported timezones. If you are unsure, please reference https://php.net/manual/en/timezones.php.");
@@ -144,7 +137,7 @@ class AppSettingsCommand extends Command
         }
 
         // Make sure session cookies are set as "secure" when using HTTPS
-        if (str_starts_with($url, 'https://')) {
+        if ($url !== null && str_starts_with($url, 'https://')) {
             $this->variables['SESSION_SECURE_COOKIE'] = 'true';
         }
 

@@ -19,13 +19,6 @@ test('settings ui option is written as passed', function (string $option, string
     $environment = runSetup(['--settings-ui' => $option]);
     expect($environment)->toContain("APP_ENVIRONMENT_ONLY={$expected}");
 })->with([['false', 'true'], ['true', 'false']]);
-test('application url without a scheme is rejected', function (string $url): void {
-    $this->artisan('p:environment:setup', [
-        '--author' => 'admin@example.com',
-        '--url' => $url,
-        '--no-interaction' => true,
-    ])->assertFailed();
-})->with(['panel.example.com', 'ftp://panel.example.com']);
 /**
  * Runs p:environment:setup against a temporary base path and returns the .env file it wrote.
  *
