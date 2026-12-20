@@ -18,7 +18,11 @@ final readonly class AssignAllocation implements AssignsAllocations
     public function assign(Server $server): Allocation
     {
         return DB::transaction(function () use ($server): Allocation {
-            throw_if($server->allocations()->lockForUpdate()->count() >= $server->allocation_limit, DisplayException::class, 'Cannot assign additional allocations to this server: limit has been reached.');
+            // Lock the server row rather than a range of allocations so assigns on different servers cannot deadlock.
+            // The count below must stay a plain read so it sees rows committed while waiting on this lock.
+            $server = $server->newQuery()->whereKey($server->getKey())->lockForUpdate()->firstOrFail();
+
+            throw_if($server->allocations()->count() >= $server->allocation_limit, DisplayException::class, 'Cannot assign additional allocations to this server: limit has been reached.');
 
             return $this->assignable->assignAvailable($server);
         });
