@@ -32,7 +32,7 @@ Application commands can also be run with `docker exec`, or through the image en
 
 The first start atomically creates `/app/var/.env` with cryptographically random secrets unless that file already exists. Environment variables override file values. Supplied `APP_KEY` and `HASHIDS_SALT` are persisted on first creation. Keep those values stable across upgrades; losing the application key makes existing encrypted data unreadable. Container logs never print these secrets.
 
-Use the same `APP_KEY`, `HASHIDS_SALT`, database, Redis, and extension files for every replica. Set `SCHEDULER_ENABLED=false` on all but one replica to avoid duplicate scheduled work. Persistent filesystem volumes must support file locking and Unix ownership. Application commands run as root by default; use `docker compose exec --user nginx panel ...` for normal application maintenance where possible.
+Use the same `APP_KEY`, `HASHIDS_SALT`, database, Redis, and extension files for every replica. Set `SCHEDULER_ENABLED=false` on all but one replica to avoid duplicate scheduled work. Persistent filesystem volumes must support file locking. By default the entrypoint changes ownership of the writable volumes to `nginx` on every start; on filesystems that refuse `chown` (for example NFS with root squashing), set `DOCKER_SKIP_CHOWN=true` and make the mounted directories writable by the container's `nginx` user yourself. Application commands run as root by default; use `docker compose exec --user nginx panel ...` for normal application maintenance where possible.
 
 ## Environment
 
@@ -53,6 +53,7 @@ Use the same `APP_KEY`, `HASHIDS_SALT`, database, Redis, and extension files for
 | `MAIL_MAILER`, `MAIL_FROM_ADDRESS` | Mail transport and sender address |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` | SMTP settings |
 | `LE_EMAIL` | Optional email for direct Let's Encrypt HTTPS |
+| `DOCKER_SKIP_CHOWN` | `false` (default) or `true`; skip changing volume ownership at startup |
 
 The application also accepts the legacy `CACHE_DRIVER`, `QUEUE_DRIVER`, and `MAIL_DRIVER` names. The newer names take precedence. Use the configured mail transport's own requirements for non-SMTP mail.
 
