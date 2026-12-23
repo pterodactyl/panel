@@ -166,7 +166,7 @@ describe('themes page', () => {
         expect(mocks.toastSuccess).toHaveBeenCalledWith('Theme activated', expect.anything());
     });
 
-    it('saves every setting and offers a reload', async () => {
+    it('saves only the edited settings and offers a reload', async () => {
         const user = setup();
         const card = (await screen.findByRole('heading', { name: 'Aurora' })).closest('article')!;
 
@@ -185,7 +185,7 @@ describe('themes page', () => {
         );
         const patch = requests.mock.calls.find(([config]) => config.method === 'patch')![0];
 
-        expect(JSON.parse(String(patch.data))).toEqual({ settings: { accent: '#445566', compact: false } });
+        expect(JSON.parse(String(patch.data))).toEqual({ settings: { accent: '#445566' } });
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(mocks.toastSuccess).toHaveBeenCalledWith('Theme settings saved', expect.anything());
     });
@@ -228,5 +228,19 @@ describe('themes page', () => {
 
         expect(await within(dialog).findByText('Section')).toBeInTheDocument();
         expect(within(dialog).getByText('Compact spacing')).toBeInTheDocument();
+    });
+
+    it('closes without a request when nothing was edited', async () => {
+        const user = setup();
+        const card = (await screen.findByRole('heading', { name: 'Aurora' })).closest('article')!;
+
+        await user.click(within(card).getByRole('button', { name: 'Settings' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Aurora settings' });
+
+        await within(dialog).findByLabelText('Accent');
+        await user.click(within(dialog).getByRole('button', { name: 'Save Settings' }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(requests).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'patch' }));
     });
 });
