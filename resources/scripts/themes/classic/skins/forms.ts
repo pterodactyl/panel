@@ -66,7 +66,7 @@ export const select = {
         'w-(--anchor-width) max-w-(--available-width) max-h-[min(18rem,var(--available-height))]',
     ].join(' '),
     list: 'max-h-72 overflow-y-auto overscroll-contain outline-none',
-    item: 'flex items-center justify-between px-3 py-2 cursor-pointer select-none outline-hidden data-highlighted:bg-popover data-highlighted:text-foreground data-selected:text-accent data-disabled:opacity-50 data-disabled:cursor-default',
+    item: 'flex items-center justify-between px-3 py-2 cursor-pointer select-none outline-hidden data-highlighted:bg-popover data-highlighted:text-foreground data-selected:bg-accent/10 data-selected:data-highlighted:bg-accent/20 data-selected:font-medium data-disabled:opacity-50 data-disabled:cursor-default',
     itemLabel: 'min-w-0',
     indicator: '',
     empty: 'px-3 py-2 text-sm text-muted-foreground empty:p-0',
