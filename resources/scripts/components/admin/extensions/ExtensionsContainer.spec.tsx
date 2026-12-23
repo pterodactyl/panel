@@ -223,3 +223,92 @@ describe('extension mark', () => {
         expect(container).toHaveTextContent('ST');
     });
 });
+
+describe('extension settings dialog', () => {
+    const field = (input: string, label: string, value: string) => ({
+        input,
+        label,
+        help: null,
+        tab: null,
+        field: 'text',
+        options: [],
+        value,
+        constraints: { max_length: null, max_items: null, max_kilobytes: null, accept: [] },
+        visibility: 'admin',
+    });
+    const schema = [field('title', 'Title', 'Old title'), field('page', 'Page', 'off')];
+    const saved = vi.fn<(config: InternalAxiosRequestConfig) => void>();
+
+    const respond = <T,>(config: InternalAxiosRequestConfig, data: T): AxiosResponse<T> => ({
+        data,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+    });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        http.defaults.adapter = async (config) => {
+            if (config.method === 'patch') {
+                saved(config);
+
+                return respond(config, { data: { registered: true, schema } });
+            }
+
+            if (config.url?.endsWith('/settings')) {
+                return respond(config, { data: { registered: true, schema } });
+            }
+
+            return respond(config, { data: [installed], meta: { enabled: true } });
+        };
+    });
+
+    afterEach(() => {
+        cleanup();
+        http.defaults.adapter = originalAdapter;
+    });
+
+    const openSettings = async () => {
+        const queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+        });
+
+        queryClient.setQueryData(adminExtensionsQueryOptions().queryKey, {
+            data: [extension(installed)],
+            meta: { enabled: true, directory: '/srv/extensions' },
+        });
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ExtensionsContainer />
+            </QueryClientProvider>
+        );
+        const user = userEvent.setup();
+
+        await user.click(await screen.findByRole('button', { name: 'Settings' }));
+
+        return user;
+    };
+
+    it('saves only the edited fields', async () => {
+        const user = await openSettings();
+        const title = await screen.findByDisplayValue('Old title');
+
+        await user.clear(title);
+        await user.type(title, 'New title');
+        await user.click(screen.getByRole('button', { name: 'Save Settings' }));
+
+        await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(saved.mock.calls[0][0].data as string)).toEqual({ settings: { title: 'New title' } });
+    });
+
+    it('closes without a request when nothing was edited', async () => {
+        const user = await openSettings();
+
+        await screen.findByDisplayValue('Old title');
+        await user.click(screen.getByRole('button', { name: 'Save Settings' }));
+
+        await waitFor(() => expect(screen.queryByDisplayValue('Old title')).not.toBeInTheDocument());
+        expect(saved).not.toHaveBeenCalled();
+    });
+});

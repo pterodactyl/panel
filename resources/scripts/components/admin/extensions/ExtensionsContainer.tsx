@@ -320,14 +320,15 @@ const shouldIncludeSettingValue = (
     return !(field.field === 'password' && value === '');
 };
 
+/** Sends only edited fields, so a save does not write back values that changed after the dialog loaded. */
 const buildSettingsPayload = (
     schema: AdminExtensionSettingField[],
-    getValue: (field: AdminExtensionSettingField) => AdminExtensionSettingValue | undefined
+    values: Record<string, AdminExtensionSettingValue | undefined>
 ) => {
     const settings: Record<string, AdminExtensionSettingValue> = {};
 
     for (const field of schema) {
-        const value = getValue(field);
+        const value = values[field.input];
 
         if (shouldIncludeSettingValue(field, value)) {
             settings[field.input] = field.field === 'list' ? submittedItems(value) : value;
@@ -485,7 +486,13 @@ function SettingsDialog({
     });
 
     const submit = async () => {
-        const settings = buildSettingsPayload(schema, getValue);
+        const settings = buildSettingsPayload(schema, values);
+
+        if (Object.keys(settings).length === 0) {
+            onClose();
+
+            return;
+        }
 
         try {
             await updateSettings.mutateAsync(updateAdminExtensionSettingsInput(id, settings));

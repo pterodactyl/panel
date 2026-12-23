@@ -42,14 +42,9 @@ export const settingField = (setting: AdminThemeSetting): AdminExtensionSettingF
     visibility: 'admin',
 });
 
-/** An untouched setting sends its stored value; a cleared number sends null, which restores its default. */
-const submitted = (setting: AdminThemeSetting, value: AdminThemeSettingValue | undefined): AdminThemeSettingValue => {
-    if (value === undefined) {
-        return setting.value;
-    }
-
-    return setting.type === 'number' && value === '' ? null : value;
-};
+/** A cleared number sends null, which restores its default. */
+const submitted = (setting: AdminThemeSetting, value: AdminThemeSettingValue): AdminThemeSettingValue =>
+    setting.type === 'number' && value === '' ? null : value;
 
 export default function ThemeSettingsDialog({
     theme,
@@ -79,10 +74,19 @@ export default function ThemeSettingsDialog({
     const save = async () => {
         const body: Record<string, AdminThemeSettingValue> = {};
 
+        // Sends only edited settings, so a save does not write back values that changed after the dialog loaded.
         for (const setting of settings) {
-            if (setting.type !== 'image') {
-                body[setting.key] = submitted(setting, values[setting.key]);
+            const value = values[setting.key];
+
+            if (setting.type !== 'image' && value !== undefined) {
+                body[setting.key] = submitted(setting, value);
             }
+        }
+
+        if (Object.keys(body).length === 0) {
+            cancel();
+
+            return;
         }
 
         try {
