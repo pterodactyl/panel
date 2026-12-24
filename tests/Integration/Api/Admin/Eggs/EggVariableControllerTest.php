@@ -61,6 +61,24 @@ test('update variable', function (): void {
     $response->assertJsonPath('attributes.user_editable', false);
     $this->assertDatabaseHas('egg_variables', ['id' => $variable->id, 'env_variable' => 'UPDATED_VARIABLE', 'name' => 'Updated Variable']);
 });
+test('a variable can have an empty default value and no options', function (): void {
+    $egg = createEgg();
+    $payload = ['name' => 'Optional', 'env_variable' => 'OPTIONAL', 'options' => [], 'rules' => 'nullable|string', 'default_value' => ''];
+
+    $this->postJson(url($egg), $payload)
+        ->assertCreated()
+        ->assertJsonPath('attributes.default_value', '')
+        ->assertJsonPath('attributes.user_viewable', false)
+        ->assertJsonPath('attributes.user_editable', false);
+
+    $variable = EggVariable::factory()->for($egg)->create(['default_value' => 'set', 'user_viewable' => true, 'user_editable' => true]);
+
+    $this->putJson(url($egg, $variable), [...$payload, 'env_variable' => $variable->env_variable])
+        ->assertOk()
+        ->assertJsonPath('attributes.default_value', '')
+        ->assertJsonPath('attributes.user_viewable', false)
+        ->assertJsonPath('attributes.user_editable', false);
+});
 test('delete variable', function (): void {
     $egg = createEgg();
     $variable = EggVariable::factory()->create(['egg_id' => $egg->id]);

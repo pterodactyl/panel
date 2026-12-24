@@ -33,8 +33,8 @@ final class CreateEggVariable implements CreatesEggVariables
             'description' => ['sometimes', 'nullable', 'string'],
             'env_variable' => $environmentVariable,
             'rules' => ['bail', 'required', 'string', new ValidRuleSet],
-            'default_value' => ['present', 'string'],
-            'options' => ['sometimes', 'required', 'array', 'list'],
+            'default_value' => ['present', 'nullable', 'string'],
+            'options' => ['sometimes', 'array', 'list'],
             'options.*' => ['string'],
         ];
     }
@@ -44,11 +44,12 @@ final class CreateEggVariable implements CreatesEggVariables
         $validated = Validator::validate($input, self::rules($egg));
         $options = Arr::array($validated, 'options', []);
 
-        // A variable given no description gets a blank one, and the options set whether users
-        // can see and edit it; any other option is ignored.
+        // A variable given no description or default value gets a blank one, and the options set
+        // whether users can see and edit it; any other option is ignored.
         $variable = $egg->variables()->create([
             ...Arr::except($validated, 'options'),
             'description' => $validated['description'] ?? '',
+            'default_value' => $validated['default_value'] ?? '',
             'user_viewable' => in_array('user_viewable', $options, true),
             'user_editable' => in_array('user_editable', $options, true),
         ]);

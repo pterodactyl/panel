@@ -18,11 +18,12 @@ final class UpdateEggVariable implements UpdatesEggVariables
         $validated = Validator::validate($input, CreateEggVariable::rules($egg, $variable));
         $options = Arr::array($validated, 'options', []);
 
-        // A variable given no description gets a blank one, and the options set whether users
-        // can see and edit it; any other option is ignored.
+        // A variable given no description or default value gets a blank one, and the options set
+        // whether users can see and edit it; any other option is ignored.
         $variable->update([
             ...Arr::except($validated, 'options'),
             'description' => $validated['description'] ?? '',
+            'default_value' => $validated['default_value'] ?? '',
             'user_viewable' => in_array('user_viewable', $options, true),
             'user_editable' => in_array('user_editable', $options, true),
         ]);

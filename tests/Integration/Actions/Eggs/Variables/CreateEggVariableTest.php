@@ -39,10 +39,9 @@ test('variables created without the http api meet the same rules', function (arr
     'a reserved environment variable' => [['env_variable' => 'server_port'], 'env_variable'],
     'an environment variable the egg already has' => [['env_variable' => 'TAKEN'], 'env_variable'],
     'a rule laravel does not know' => [['rules' => 'requird|string'], 'rules'],
-    'no default value' => [['default_value' => null], 'default_value'],
+    'a default value that is not a string' => [['default_value' => ['nested']], 'default_value'],
     'options that are not a list' => [['options' => ['viewable' => 'user_viewable']], 'options'],
     'an option that is not a string' => [['options' => ['user_viewable', 42]], 'options.1'],
-    'an empty list of options' => [['options' => []], 'options'],
 ]);
 
 test('the options set whether users can see and edit the variable', function (?array $options, bool $viewable, bool $editable): void {
@@ -56,6 +55,7 @@ test('the options set whether users can see and edit the variable', function (?a
         ->and($variable->description)->toBe('');
 })->with([
     'none given' => [null, false, false],
+    'an empty list' => [[], false, false],
     'viewable' => [['user_viewable'], true, false],
     'both, with an option nothing reads' => [['user_editable', 'unknown', 'user_viewable'], true, true],
 ]);
