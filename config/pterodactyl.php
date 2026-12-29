@@ -42,6 +42,22 @@ return [
             'window' => env('APP_2FA_WINDOW', 4),
             'verify_newer' => true,
         ],
+        /*
+        |----------------------------------------------------------------------
+        | Reverse-proxy header authentication
+        |----------------------------------------------------------------------
+        |
+        | When enabled, a request arriving directly from an address in
+        | TRUSTED_PROXIES is signed in as the account named by the configured
+        | identity headers. The proxy must strip or overwrite those headers.
+        |
+        */
+        'header' => [
+            'enabled' => (bool) env('AUTH_HEADER_ENABLED', false),
+            'auto_create' => (bool) env('AUTH_HEADER_AUTO_CREATE', false),
+            'username_header' => env('AUTH_HEADER_USERNAME', 'Remote-User'),
+            'email_header' => env('AUTH_HEADER_EMAIL', 'Remote-Email'),
+        ],
     ],
 
     /*
