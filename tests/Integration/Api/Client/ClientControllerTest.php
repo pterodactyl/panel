@@ -48,6 +48,17 @@ test('servers are filtered using name and uuid information', function () {
     $this->actingAs($users[1])->getJson('/api/client?filter[*]=88788878-abcd')->assertOk()->assertJsonCount(0, 'data');
     $this->actingAs($users[0])->getJson('/api/client?filter[*]=Julia&type=admin-all')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.attributes.identifier', $servers[0]->uuidShort)->assertJsonPath('data.1.attributes.identifier', $servers[2]->uuidShort);
 });
+test('server search treats like wildcards in the term literally', function (): void {
+    /** @var User $user */
+    $user = User::factory()->create();
+    $target = $this->createServerModel(['user_id' => $user->id, 'name' => 'mc_server']);
+    $this->createServerModel(['user_id' => $user->id, 'name' => 'mcXserver']);
+
+    $this->actingAs($user)->getJson('/api/client?filter[*]=mc_server')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.attributes.identifier', $target->uuidShort);
+});
 test('servers are filtered using allocation information', function () {
     /** @var User $user */
     /** @var Server $server */
