@@ -16,8 +16,12 @@ use Pterodactyl\Services\Users\UserCreationService;
  * (Authelia, Authentik, oauth2-proxy, ...).
  *
  * The header is only trusted when the direct peer (REMOTE_ADDR) is listed in
- * TRUSTED_PROXIES. The proxy must strip or overwrite the header before forwarding,
- * otherwise clients could send it themselves.
+ * TRUSTED_PROXIES as an explicit address or CIDR range. The proxy must strip or
+ * overwrite the header before forwarding, otherwise clients could send it themselves.
+ *
+ * The proxy is treated as having completed authentication, so a matching account is
+ * signed in without the panel's TOTP checkpoint. Enable this only when the proxy
+ * enforces its own second factor.
  */
 class AuthenticateFromTrustedHeader
 {
@@ -107,9 +111,13 @@ class AuthenticateFromTrustedHeader
                 abort(403, 'No account exists for the identity supplied by the proxy.');
             }
 
+            if (is_null($email)) {
+                abort(400, 'The email header is required to create an account from the proxy identity.');
+            }
+
             $user = $this->creationService->handle([
                 'username' => $username,
-                'email' => $email ?? $username . '@localhost',
+                'email' => $email,
                 'name_first' => $username,
                 'name_last' => 'Proxy',
                 'root_admin' => false,
@@ -155,9 +163,11 @@ class AuthenticateFromTrustedHeader
             return is_string($proxy) && $proxy !== '';
         }));
 
-        // "*" / "**" mean the application trusts whatever connects directly to it.
+        // "*" / "**" trust whatever connects directly to the server. That is fine for
+        // reading X-Forwarded-* headers, but identity headers must only be accepted
+        // from explicitly listed proxies or any client could choose its own account.
         if (in_array('*', $proxies, true) || in_array('**', $proxies, true)) {
-            return true;
+            return false;
         }
 
         foreach ($proxies as $proxy) {

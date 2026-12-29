@@ -96,4 +96,32 @@ class AuthenticateFromTrustedHeaderTest extends HttpTestCase
 
         $this->assertAuthenticatedAs($user);
     }
+
+    public function testWildcardTrustedProxyDoesNotAcceptIdentityHeaders(): void
+    {
+        config()->set('trustedproxy.proxies', '*');
+        User::factory()->create(['username' => 'jdoe', 'email' => 'jdoe@example.com']);
+
+        $this->request(['Remote-User' => 'jdoe', 'Remote-Email' => 'jdoe@example.com']);
+
+        $this->assertGuest();
+    }
+
+    public function testAutoCreateWithoutEmailHeaderIsRejected(): void
+    {
+        config()->set('pterodactyl.auth.header.auto_create', true);
+
+        $this->request(['Remote-User' => 'newuser'])->assertStatus(400);
+
+        $this->assertGuest();
+    }
+
+    public function testMismatchedEmailForKnownUsernameIsRejected(): void
+    {
+        User::factory()->create(['username' => 'jdoe', 'email' => 'jdoe@example.com']);
+
+        $this->request(['Remote-User' => 'jdoe', 'Remote-Email' => 'other@example.com'])->assertStatus(409);
+
+        $this->assertGuest();
+    }
 }
