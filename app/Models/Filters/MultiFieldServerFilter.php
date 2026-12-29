@@ -65,11 +65,15 @@ class MultiFieldServerFilter implements Filter
 
         $query
             ->where(function (Builder $builder) use ($value): void {
+                // The term is data, not a pattern: a server called "mc_server" should not
+                // match "mcXserver", and a "%" should not match every row.
+                $escaped = addcslashes($value, '\\%_');
+
                 $builder->where('servers.uuid', $value)
-                    ->orWhere('servers.uuid', 'LIKE', "$value%")
+                    ->orWhere('servers.uuid', 'LIKE', $escaped.'%')
                     ->orWhere('servers.uuidShort', $value)
                     ->orWhere('servers.external_id', $value)
-                    ->orWhereRaw('LOWER(servers.name) LIKE ?', ["%$value%"]);
+                    ->orWhereRaw('LOWER(servers.name) LIKE ?', ['%'.$escaped.'%']);
             });
     }
 }

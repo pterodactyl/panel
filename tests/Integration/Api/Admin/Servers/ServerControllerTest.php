@@ -65,6 +65,23 @@ test('get servers filtered by broad search', function (): void {
         $response->assertJsonPath('data.0.attributes.id', $server->id);
     }
 });
+test('broad search treats like wildcards in the term literally', function (): void {
+    $underscore = $this->createServerModel(['name' => 'mc_server']);
+    $this->createServerModel(['name' => 'mcXserver']);
+
+    $this->getJson(route('api.admin.servers', ['filter' => ['*' => 'mc_server']]))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.attributes.id', $underscore->id);
+
+    $percent = $this->createServerModel(['name' => '100% vanilla']);
+    $this->createServerModel(['name' => '100 vanilla']);
+
+    $this->getJson(route('api.admin.servers', ['filter' => ['*' => '100%']]))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.attributes.id', $percent->id);
+});
 test('get single server', function (): void {
     $server = $this->createServerModel();
     $response = $this->getJson(route('api.admin.servers.view', ['server' => $server->id]));

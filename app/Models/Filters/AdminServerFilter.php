@@ -29,13 +29,18 @@ class AdminServerFilter implements Filter
             ->select('servers.*')
             ->leftJoin('users', 'users.id', '=', 'servers.owner_id')
             ->where(function (Builder $builder) use ($value): void {
+                // The term is data, not a pattern: a server called "mc_server" should not
+                // match "mcXserver", and a "%" should not match every row.
+                $contains = '%'.addcslashes($value, '\\%_').'%';
+                $prefix = addcslashes($value, '\\%_').'%';
+
                 $builder->where('servers.uuid', $value)
-                    ->orWhere('servers.uuid', 'LIKE', "$value%")
+                    ->orWhere('servers.uuid', 'LIKE', $prefix)
                     ->orWhere('servers.uuidShort', $value)
                     ->orWhere('servers.external_id', $value)
-                    ->orWhereRaw('LOWER(users.username) LIKE ?', ["%$value%"])
-                    ->orWhereRaw('LOWER(users.email) LIKE ?', ["$value%"])
-                    ->orWhereRaw('LOWER(servers.name) LIKE ?', ["%$value%"]);
+                    ->orWhereRaw('LOWER(users.username) LIKE ?', [$contains])
+                    ->orWhereRaw('LOWER(users.email) LIKE ?', [$prefix])
+                    ->orWhereRaw('LOWER(servers.name) LIKE ?', [$contains]);
             })
             ->groupBy('servers.id');
     }
