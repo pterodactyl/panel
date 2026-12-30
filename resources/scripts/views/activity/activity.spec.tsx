@@ -193,6 +193,11 @@ describe('activity views from fixtures', () => {
                         en: {
                             activity: {
                                 server: {
+                                    allocation: { notes: 'Updated the notes from "{{old}}" to "{{new}}"' },
+                                    file: {
+                                        delete_one: 'Deleted {{directory}}{{files.0}}',
+                                        delete_other: 'Deleted {{count}} files in {{directory}}',
+                                    },
                                     settings: { rename: 'Renamed the server from {{old}} to {{new}}' },
                                 },
                             },
@@ -226,6 +231,28 @@ describe('activity views from fixtures', () => {
 
             expect([...container.querySelectorAll('strong')].map((value) => value.textContent)).toEqual(['Old', name]);
             expect(container).toHaveTextContent(`Renamed the server from Old to ${name}`);
+            unmount();
+        });
+
+        it.each([
+            [['a.txt'], 'Deleted /logs/a.txt'],
+            [['a.txt', 'b.txt'], 'Deleted 2 files in /logs/'],
+        ])('picks the plural for the files %j', (files, description) => {
+            const { container, unmount } = renderEntry('server:file.delete', {
+                directory: '/logs/',
+                files,
+                count: files.length,
+            });
+
+            expect(container).toHaveTextContent(description);
+            unmount();
+        });
+
+        it('leaves a value that was not set blank', () => {
+            // The API sends null for notes that were never set, which its generated type leaves out.
+            const { container, unmount } = renderEntry('server:allocation.notes', { old: null!, new: 'Query' });
+
+            expect(container).toHaveTextContent('Updated the notes from "" to "Query"');
             unmount();
         });
     });
