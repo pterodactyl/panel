@@ -20,6 +20,12 @@ const activityIconClass =
 const activityDescriptionClass =
     'mt-1 text-sm break-words line-clamp-2 pr-4 [&_strong]:break-all [&_strong]:font-semibold [&_strong]:text-foreground';
 
+/** Translate reads markup and placeholders in a value too, then fills these in once it has parsed the markup. */
+const literals = { lt: '<', brace: '{' };
+
+const escapeValue = (value: string): string =>
+    value.replaceAll('{', '{{literals.brace}}').replaceAll('<', '{{literals.lt}}');
+
 /** Emphasises every value the description interpolates, apart from the counts its plurals read. */
 function wrapProperty(value: TranslationValue): TranslationValue {
     if (Array.isArray(value)) {
@@ -39,11 +45,13 @@ function wrapProperty(value: TranslationValue): TranslationValue {
         );
     }
 
-    return `<strong>${String(value)}</strong>`;
+    return `<strong>${escapeValue(String(value))}</strong>`;
 }
 
-const wrapProperties = (properties: ActivityProperties): TranslationValues =>
-    Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, wrapProperty(value)]));
+const wrapProperties = (properties: ActivityProperties): TranslationValues => ({
+    ...Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, wrapProperty(value)])),
+    literals,
+});
 
 export default function ActivityLogEntry({ entry }: { entry: ActivityEntry }) {
     const { actor } = entry;
