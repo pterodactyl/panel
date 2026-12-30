@@ -9,6 +9,8 @@ import {
     Outlet,
     RouterProvider,
 } from '@tanstack/react-router';
+import { createInstance } from 'i18next';
+import { getI18n, initReactI18next, setI18n } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityLogFilters } from '@/api/activity';
 import { queryClient } from '@/api/queryClient';
@@ -18,7 +20,7 @@ import { createTestServer, renderView } from '@/sdk/testing';
 import { getViewDefinition } from '../registry';
 import { View } from '../View';
 import { eventGroups } from '.';
-import type { ActivityLogModel } from './types';
+import type { ActivityLogModel, ActivityProperties } from './types';
 
 const mocks = vi.hoisted(() => {
     const logs = vi.fn();
@@ -177,6 +179,82 @@ describe('activity views from fixtures', () => {
         expect(actions.setPage).toHaveBeenCalledWith(2);
         expect(actions.clearFilters).toHaveBeenCalledTimes(2);
         unmount();
+    });
+
+    describe('descriptions', () => {
+        beforeEach(async () => {
+            const previous = getI18n();
+
+            await createInstance()
+                .use(initReactI18next)
+                .init({
+                    lng: 'en',
+                    resources: {
+                        en: {
+                            activity: {
+                                server: {
+                                    allocation: { notes: 'Updated the notes from "{{old}}" to "{{new}}"' },
+                                    file: {
+                                        delete_one: 'Deleted {{directory}}{{files.0}}',
+                                        delete_other: 'Deleted {{count}} files in {{directory}}',
+                                    },
+                                    settings: { rename: 'Renamed the server from {{old}} to {{new}}' },
+                                },
+                            },
+                        },
+                    },
+                    interpolation: { escapeValue: false },
+                });
+
+            return () => setI18n(previous);
+        });
+
+        const renderEntry = (event: string, properties: ActivityProperties) => {
+            const fixture = getViewDefinition('activity.log')!.fixtures!.account!() as ActivityLogModel;
+
+            return renderView('activity.log', {
+                model: { ...fixture, entries: [{ ...fixture.entries[0]!, event, properties }] },
+            });
+        };
+
+        it.each([
+            'normal',
+            '</abc>',
+            '<b>x</b>',
+            '</strong></strong>',
+            'a<b & c>d',
+            '&lt;',
+            '{{old}}',
+            '-Xmx{{SERVER_MEMORY}}M',
+        ])('shows the value %s as it was written', (name) => {
+            const { container, unmount } = renderEntry('server:settings.rename', { old: 'Old', new: name });
+
+            expect([...container.querySelectorAll('strong')].map((value) => value.textContent)).toEqual(['Old', name]);
+            expect(container).toHaveTextContent(`Renamed the server from Old to ${name}`);
+            unmount();
+        });
+
+        it.each([
+            [['a.txt'], 'Deleted /logs/a.txt'],
+            [['a.txt', 'b.txt'], 'Deleted 2 files in /logs/'],
+        ])('picks the plural for the files %j', (files, description) => {
+            const { container, unmount } = renderEntry('server:file.delete', {
+                directory: '/logs/',
+                files,
+                count: files.length,
+            });
+
+            expect(container).toHaveTextContent(description);
+            unmount();
+        });
+
+        it('leaves a value that was not set blank', () => {
+            // The API sends null for notes that were never set, which its generated type leaves out.
+            const { container, unmount } = renderEntry('server:allocation.notes', { old: null!, new: 'Query' });
+
+            expect(container).toHaveTextContent('Updated the notes from "" to "Query"');
+            unmount();
+        });
     });
 
     it('groups events by resource with readable labels', () => {
