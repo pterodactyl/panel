@@ -47,6 +47,7 @@ use Pterodactyl\Http\Controllers\Api\Admin\Servers\ServerController;
 use Pterodactyl\Http\Controllers\Api\Admin\Servers\ServerMountController;
 use Pterodactyl\Http\Controllers\Api\Admin\Servers\StartupController;
 use Pterodactyl\Http\Controllers\Api\Admin\Servers\SuspensionController;
+use Pterodactyl\Http\Controllers\Api\Admin\Servers\SwapPrimaryAllocationController;
 use Pterodactyl\Http\Controllers\Api\Admin\Servers\ToggleBackupController;
 use Pterodactyl\Http\Controllers\Api\Admin\Servers\ToggleInstallController;
 use Pterodactyl\Http\Controllers\Api\Admin\Servers\TransferController;
@@ -193,6 +194,7 @@ Route::prefix('/servers')->name('api.admin.servers')->group(function (): void {
     Route::post('/{server:admin_identifier}/suspension', SuspensionController::class)->name('.suspension');
     Route::post('/{server:admin_identifier}/reinstall', ReinstallController::class)->name('.reinstall');
     Route::post('/{server:admin_identifier}/rebuild', RebuildController::class)->name('.rebuild');
+    Route::post('/{server:admin_identifier}/swap-allocation', SwapPrimaryAllocationController::class)->name('.swap-allocation');
     Route::get('/{server:admin_identifier}/transfer/progress', TransferProgressController::class)->name('.transfer-progress');
     Route::post('/{server:admin_identifier}/transfer', TransferController::class)->name('.transfer');
     Route::post('/{server:admin_identifier}/settings/toggle-install', ToggleInstallController::class)->name('.toggle-install');

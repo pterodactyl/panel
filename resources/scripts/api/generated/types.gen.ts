@@ -1994,6 +1994,13 @@ export type AdminUpdateServerSuspensionRequest = {
     suspended?: boolean | null;
 };
 
+export type AdminSwapServerPrimaryAllocationRequest = {
+    /**
+     * The server to swap primary allocations with. It must be on the same node.
+     */
+    server_id: number;
+};
+
 export type AdminTransferServerRequest = {
     /**
      * The destination node ID.
@@ -4313,6 +4320,8 @@ export type AdminUpdateServerSuspensionServerAdminIdentifierPathParameter = stri
 export type AdminReinstallServerServerAdminIdentifierPathParameter = string;
 
 export type AdminRebuildServerServerAdminIdentifierPathParameter = string;
+
+export type AdminSwapServerPrimaryAllocationServerAdminIdentifierPathParameter = string;
 
 export type AdminGetServerTransferProgressServerAdminIdentifierPathParameter = string;
 
@@ -7344,6 +7353,48 @@ export type AdminRebuildServerResponses = {
 };
 
 export type AdminRebuildServerResponse = AdminRebuildServerResponses[keyof AdminRebuildServerResponses];
+
+export type AdminSwapServerPrimaryAllocationData = {
+    body: AdminSwapServerPrimaryAllocationRequest;
+    path: {
+        /**
+         * The server ID or UUID.
+         */
+        server_admin_identifier: AdminSwapServerPrimaryAllocationServerAdminIdentifierPathParameter;
+    };
+    query?: never;
+    url: '/api/admin/servers/{server_admin_identifier}/swap-allocation';
+};
+
+export type AdminSwapServerPrimaryAllocationErrors = {
+    /**
+     * Authentication credentials were missing or invalid.
+     */
+    401: ErrorEnvelope;
+    /**
+     * The API key does not have permission to perform this action.
+     */
+    403: ErrorEnvelope;
+    /**
+     * The requested resource could not be found.
+     */
+    404: ErrorEnvelope;
+    /**
+     * The submitted data is invalid.
+     */
+    422: ValidationErrorEnvelope;
+};
+
+export type AdminSwapServerPrimaryAllocationError = AdminSwapServerPrimaryAllocationErrors[keyof AdminSwapServerPrimaryAllocationErrors];
+
+export type AdminSwapServerPrimaryAllocationResponses = {
+    /**
+     * Primary allocations swapped.
+     */
+    200: AdminServerResource;
+};
+
+export type AdminSwapServerPrimaryAllocationResponse = AdminSwapServerPrimaryAllocationResponses[keyof AdminSwapServerPrimaryAllocationResponses];
 
 export type AdminGetServerTransferProgressData = {
     body?: never;

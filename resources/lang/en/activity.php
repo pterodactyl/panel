@@ -205,6 +205,7 @@ return [
             'delete' => 'Deleted the :name server',
             'details' => 'Updated the details for :name',
             'build' => 'Updated the build configuration for :name',
+            'swap-allocation' => 'Swapped the primary allocations of :name and :other',
             'startup' => 'Updated the startup configuration for :name',
             'reinstall' => 'Reinstalled :name',
             'rebuild' => 'Triggered a rebuild of :name',

@@ -17,7 +17,7 @@ use Pterodactyl\Tests\Support\Fakes\FakeDaemonServer;
 
 uses(AdminApiIntegrationTestCase::class);
 /** Endpoints that should return a 403 when accessed by a non-root administrator. */
-dataset('serverEndpointsDataProvider', fn (): array => [['getJson', 'api.admin.servers'], ['getJson', 'api.admin.servers.view'], ['getJson', 'api.admin.servers.external'], ['postJson', 'api.admin.servers.store'], ['deleteJson', 'api.admin.servers.delete'], ['putJson', 'api.admin.servers.details'], ['putJson', 'api.admin.servers.build'], ['putJson', 'api.admin.servers.startup'], ['postJson', 'api.admin.servers.suspension'], ['postJson', 'api.admin.servers.reinstall'], ['postJson', 'api.admin.servers.rebuild'], ['getJson', 'api.admin.servers.transfer-progress']]);
+dataset('serverEndpointsDataProvider', fn (): array => [['getJson', 'api.admin.servers'], ['getJson', 'api.admin.servers.view'], ['getJson', 'api.admin.servers.external'], ['postJson', 'api.admin.servers.store'], ['deleteJson', 'api.admin.servers.delete'], ['putJson', 'api.admin.servers.details'], ['putJson', 'api.admin.servers.build'], ['putJson', 'api.admin.servers.startup'], ['postJson', 'api.admin.servers.suspension'], ['postJson', 'api.admin.servers.reinstall'], ['postJson', 'api.admin.servers.rebuild'], ['postJson', 'api.admin.servers.swap-allocation'], ['getJson', 'api.admin.servers.transfer-progress']]);
 test('get servers', function (): void {
     $server = $this->createServerModel();
     $response = $this->getJson(route('api.admin.servers', ['per_page' => 60]));

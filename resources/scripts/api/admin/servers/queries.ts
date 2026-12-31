@@ -32,6 +32,7 @@ import {
     adminListServerMountsOptions,
     adminListServerMountsQueryKey,
     adminRotateServerDatabasePasswordMutation,
+    adminSwapServerPrimaryAllocationMutation,
     adminToggleServerInstallStateMutation,
     adminTransferServerMutation,
     adminUpdateServerBuildMutation,
@@ -61,6 +62,7 @@ import {
     type AdminRotateServerDatabasePasswordData,
     type AdminServerDatabaseResource,
     type AdminServerResource,
+    type AdminSwapServerPrimaryAllocationData,
     type AdminToggleServerInstallStateData,
     type AdminTransferServerData,
     type AdminUpdateServerBuildData,
@@ -147,6 +149,14 @@ export const forceDeleteAdminServerInput = (id: number, name?: string): Options<
 export const transferAdminServerInput = (id: number, body: TransferServerBody): Options<AdminTransferServerData> => ({
     path: { server_admin_identifier: String(id) },
     body,
+});
+
+export const swapAdminServerAllocationInput = (
+    id: number,
+    otherId: number
+): Options<AdminSwapServerPrimaryAllocationData> => ({
+    path: { server_admin_identifier: String(id) },
+    body: { server_id: otherId },
 });
 
 export const createAdminServerDatabaseInput = (
@@ -483,6 +493,26 @@ export const useUpdateAdminServerBuild = () => {
             });
         },
         onError: (error) => notifyHttpError(error, 'Unable to update build configuration'),
+    });
+};
+
+export const useSwapAdminServerAllocation = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        ...adminSwapServerPrimaryAllocationMutation(),
+        onSuccess: async (server, variables) => {
+            await Promise.all([
+                invalidateGeneratedOperations(queryClient, ['adminListServers']),
+                queryClient.invalidateQueries({ queryKey: adminServerDetailKey(server.attributes.id) }),
+                queryClient.invalidateQueries({ queryKey: adminServerDetailKey(variables.body.server_id) }),
+                invalidateAdminNodeAllocations(queryClient, [server.attributes.node]),
+            ]);
+            toast.success('Primary allocations swapped', {
+                description: 'Stop both servers, then start them to apply their new ports.',
+            });
+        },
+        onError: (error) => notifyHttpError(error, 'Unable to swap primary allocations'),
     });
 };
 
