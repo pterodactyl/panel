@@ -11,6 +11,7 @@ import {
 } from '@/api/admin/servers/queries';
 import { useAdminNodes } from '@/api/admin/nodes/queries';
 import { useServerDetail } from '@/components/admin/servers/useServerDetail';
+import SwapAllocationModal from '@/components/admin/servers/SwapAllocationModal';
 import TransferServerModal from '@/components/admin/servers/TransferServerModal';
 import TitledGreyBox from '@/components/elements/TitledGreyBox';
 import Button from '@/components/elements/Button';
@@ -226,6 +227,34 @@ function ServerManageContent({ server }: Props) {
                     }
                 />
             )}
+
+            <ManageActionCard
+                title='Swap Primary Allocation'
+                description='Exchange the primary allocation of this server with that of another server on the same node.'
+                action={
+                    <Dialog.Trigger
+                        trigger={({ onClick }) => (
+                            <ActionTrigger
+                                reason={
+                                    activeTransfer
+                                        ? 'This server is being transferred and cannot swap its primary allocation.'
+                                        : undefined
+                                }
+                            >
+                                <Button
+                                    className={actionButtonClass}
+                                    disabled={loading || activeTransfer}
+                                    onClick={onClick}
+                                >
+                                    Swap Allocation
+                                </Button>
+                            </ActionTrigger>
+                        )}
+                    >
+                        {({ open, onClose }) => <SwapAllocationModal server={server} open={open} onClose={onClose} />}
+                    </Dialog.Trigger>
+                }
+            />
 
             <ManageActionCard
                 title='Transfer Server'

@@ -12,11 +12,13 @@ import {
     createAdminServerInput,
     deleteAdminServerInput,
     forceDeleteAdminServerInput,
+    swapAdminServerAllocationInput,
     transferAdminServerInput,
     useAdminServer,
     useCreateAdminServer,
     useDeleteAdminServer,
     useForceDeleteAdminServer,
+    useSwapAdminServerAllocation,
     useTransferAdminServer,
     type AdminServer,
 } from '@/api/admin/servers/queries';
@@ -120,6 +122,24 @@ describe('admin server cache', () => {
         }
 
         for (const key of nodeReads(4)) {
+            expect(isInvalidated(key)).toBe(false);
+        }
+    });
+
+    it('refreshes both servers and the allocations of their node after a swap', async () => {
+        const swap = renderHook(() => useSwapAdminServerAllocation(), { wrapper });
+
+        seed(adminServerQueryOptions(8).queryKey, server);
+        seed(adminServerQueryOptions(9).queryKey, server);
+        await act(async () => {
+            await swap.result.current.mutateAsync(swapAdminServerAllocationInput(7, 8));
+        });
+
+        for (const key of [...nodeReads(3), adminServerQueryOptions(7).queryKey, adminServerQueryOptions(8).queryKey]) {
+            expect(isInvalidated(key)).toBe(true);
+        }
+
+        for (const key of [...nodeReads(4), adminServerQueryOptions(9).queryKey]) {
             expect(isInvalidated(key)).toBe(false);
         }
     });
