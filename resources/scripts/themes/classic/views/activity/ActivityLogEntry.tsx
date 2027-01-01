@@ -21,7 +21,7 @@ const activityDescriptionClass =
     'mt-1 text-sm break-words line-clamp-2 pr-4 [&_strong]:break-all [&_strong]:font-semibold [&_strong]:text-foreground';
 
 /** Emphasises every value the description interpolates, apart from the counts its plurals read. */
-function wrapProperty(value: TranslationValue): TranslationValue {
+export function wrapProperty(value: TranslationValue): TranslationValue {
     if (Array.isArray(value)) {
         return value.map(wrapProperty);
     }
@@ -42,8 +42,8 @@ function wrapProperty(value: TranslationValue): TranslationValue {
     return `<strong>${String(value)}</strong>`;
 }
 
-const wrapProperties = (properties: ActivityProperties): TranslationValues =>
-    Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, wrapProperty(value)]));
+export const wrapProperties = (properties: ActivityProperties): TranslationValues =>
+    wrapProperty(properties) as TranslationValues;
 
 export default function ActivityLogEntry({ entry }: { entry: ActivityEntry }) {
     const { actor } = entry;
